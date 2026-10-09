@@ -60,3 +60,31 @@ class StubEmbedder:
 @pytest.fixture
 def embedder() -> StubEmbedder:
     return StubEmbedder()
+
+
+class FakeLLM:
+    """LLMProvider stand-in: returns queued replies and records every call."""
+
+    def __init__(self, replies: list[str] | None = None) -> None:
+        self.replies = list(replies or ["ok [1]"])
+        self.calls: list[dict] = []
+
+    def generate(self, system, messages, *, task, json_schema=None, fast=False):
+        from study_bot.models import LLMResponse
+
+        self.calls.append(
+            {
+                "system": system,
+                "messages": messages,
+                "task": task,
+                "schema": json_schema,
+                "fast": fast,
+            }
+        )
+        text = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+        return LLMResponse(text=text, model="fake")
+
+
+@pytest.fixture
+def fake_llm() -> FakeLLM:
+    return FakeLLM()
