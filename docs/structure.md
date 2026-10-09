@@ -171,8 +171,8 @@ study-bot eval [--retrieval-only]
 LLM_PROVIDER=gemini
 GEMINI_API_KEY=
 # Free-tier model names change over time. Check AI Studio for current free models.
-MODEL_MAIN=gemini-3.5-flash          # Q&A, grading, critique, final summaries
-MODEL_FAST=gemini-3.1-flash-lite     # flashcards, quiz generation, bulk tasks
+MODEL_MAIN=gemini-3.8-flash          # Q&A, grading, critique, final summaries
+MODEL_FAST=gemini-3.5-flash-lite     # flashcards, quiz generation, bulk tasks
 LLM_MAX_RETRIES=5
 LLM_DAILY_REQUEST_WARNING=1000       # show a warning in the UI past this many requests/day
 
@@ -182,10 +182,10 @@ WHISPER_MODEL=small                  # tiny / base / small / medium
 
 # Retrieval
 DATA_DIR=./data
-CHUNK_SIZE_TOKENS=700
-CHUNK_OVERLAP_TOKENS=100
+CHUNK_SIZE_TOKENS=400                # bge-small truncates input at 512 tokens
+CHUNK_OVERLAP_TOKENS=60
 TOP_K=8
-MIN_RELEVANCE_SCORE=0.3
+MIN_RELEVANCE_SCORE=0.6               # bge cosine: off-topic ~0.35-0.55, relevant ~0.65+; tune with eval
 
 # Exploration (Phase 4)
 PAPER_SEARCH_LIMIT=10

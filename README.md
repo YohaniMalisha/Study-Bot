@@ -66,7 +66,10 @@ Fill in `eval/questions.jsonl` with questions about your own materials, then:
 uv run python eval/run_eval.py --retrieval-only
 ```
 
-This measures retrieval hit rate (is an expected source in the top 5?) fully locally.
+This measures retrieval hit rate@5 and MRR fully locally (no API calls), and shows top-1 scores
+to help tune `MIN_RELEVANCE_SCORE`. `expected_sources` entries are file names, optionally with a
+page: `"lecture03.pdf"` or `"lecture03.pdf#page=4"`. Lines whose question starts with `TODO` are
+skipped.
 
 ## Development
 
