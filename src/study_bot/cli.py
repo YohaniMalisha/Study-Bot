@@ -33,7 +33,7 @@ def ingest(
     doc_type: Annotated[DocType | None, typer.Option("--type", help="Document type")] = None,
 ) -> None:
     """Ingest documents locally (no API usage)."""
-    typer.echo("Loading embedding model…")
+    typer.echo("Loading embedding model...")
     results = Container().pipeline.ingest_path(path, module=module, week=week, doc_type=doc_type)
     if not results:
         typer.echo("No supported files found.")
