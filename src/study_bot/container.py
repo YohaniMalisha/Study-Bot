@@ -1,0 +1,50 @@
+"""Composition root: builds the shared objects once from settings (used by CLI and UI)."""
+
+from functools import cached_property
+
+from study_bot.config import Settings, get_settings
+from study_bot.ingestion.pipeline import IngestionPipeline
+from study_bot.llm.base import LLMProvider
+from study_bot.llm.factory import get_provider
+from study_bot.retrieval.retriever import Retriever
+from study_bot.services.qa import QAService
+from study_bot.store.embeddings import SentenceTransformerEmbedder
+from study_bot.store.registry import Registry
+from study_bot.store.vector_store import VectorStore
+
+
+class Container:
+    """Lazily constructed application components. Heavy objects load only when first used."""
+
+    def __init__(self, settings: Settings | None = None) -> None:
+        self.settings = settings or get_settings()
+
+    @cached_property
+    def registry(self) -> Registry:
+        return Registry(self.settings.db_path)
+
+    @cached_property
+    def embedder(self) -> SentenceTransformerEmbedder:
+        return SentenceTransformerEmbedder(self.settings.embedding_model)
+
+    @cached_property
+    def store(self) -> VectorStore:
+        return VectorStore(self.settings.chroma_dir)
+
+    @cached_property
+    def pipeline(self) -> IngestionPipeline:
+        return IngestionPipeline(self.settings, self.embedder, self.store, self.registry)
+
+    @cached_property
+    def retriever(self) -> Retriever:
+        return Retriever(
+            self.embedder, self.store, self.settings.top_k, self.settings.min_relevance_score
+        )
+
+    @cached_property
+    def llm(self) -> LLMProvider:
+        return get_provider(self.settings, usage_logger=self.registry.log_usage)
+
+    @cached_property
+    def qa(self) -> QAService:
+        return QAService(self.retriever, self.llm)

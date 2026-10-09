@@ -25,6 +25,7 @@ def settings(tmp_path: Path) -> Settings:
         gemini_api_key="test-key",
         chunk_size_tokens=40,
         chunk_overlap_tokens=10,
+        min_relevance_score=0.3,  # suits StubEmbedder bag-of-words scores
     )
 
 
