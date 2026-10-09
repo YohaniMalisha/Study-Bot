@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     chunk_size_tokens: int = Field(default=400, gt=0)
     chunk_overlap_tokens: int = Field(default=60, ge=0)
     top_k: int = Field(default=8, gt=0)
-    min_relevance_score: float = 0.3
+    min_relevance_score: float = 0.6
 
     # Exploration (Phase 4)
     paper_search_limit: int = 10

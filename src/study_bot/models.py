@@ -109,6 +109,7 @@ class SourceRef(BaseModel):
     week: int | None
     snippet: str
     score: float
+    cited: bool = False  # whether the answer actually used this source
 
 
 class Answer(BaseModel):
