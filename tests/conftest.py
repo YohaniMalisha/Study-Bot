@@ -1,5 +1,6 @@
 """Shared fixtures: temp data dir, word-count tokenizer, stub embedder, fake LLM provider."""
 
+import hashlib
 from pathlib import Path
 
 import pytest
@@ -30,3 +31,32 @@ def settings(tmp_path: Path) -> Settings:
 def word_count(text: str) -> int:
     """Cheap stand-in for the real tokenizer in unit tests."""
     return len(text.split())
+
+
+class StubEmbedder:
+    """Deterministic hashed bag-of-words embedder: texts sharing words get similar vectors."""
+
+    dim = 64
+
+    def _vector(self, text: str) -> list[float]:
+        vec = [0.0] * self.dim
+        for word in text.lower().split():
+            word = word.strip(".,!?:;\"'()[]")
+            if word:
+                vec[int(hashlib.md5(word.encode()).hexdigest(), 16) % self.dim] += 1.0
+        norm = sum(v * v for v in vec) ** 0.5 or 1.0
+        return [v / norm for v in vec]
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [self._vector(t) for t in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._vector(text)
+
+    def count_tokens(self, text: str) -> int:
+        return word_count(text)
+
+
+@pytest.fixture
+def embedder() -> StubEmbedder:
+    return StubEmbedder()
