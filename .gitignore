@@ -1,0 +1,25 @@
+# Secrets
+.env
+
+# Data (raw files, transcripts, vector DB, SQLite)
+data/
+
+# Eval outputs
+eval/results/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

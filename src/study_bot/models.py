@@ -1,0 +1,150 @@
+"""Pydantic models passed between layers."""
+
+from enum import StrEnum
+
+from pydantic import BaseModel, Field
+
+
+class DocType(StrEnum):
+    """Kinds of documents in the library."""
+
+    SLIDES = "slides"
+    READING = "reading"
+    PAPER = "paper"
+    TRANSCRIPT = "transcript"
+    NOTES = "notes"
+    EXTERNAL_PAPER = "external_paper"
+
+
+class Location(BaseModel):
+    """Where a piece of text came from inside its source file."""
+
+    page: int | None = None
+    slide: int | None = None
+    start_time: float | None = None
+    end_time: float | None = None
+
+    def label(self) -> str:
+        """Human-readable location, e.g. 'p. 4', 'slide 7' or '12:30-13:45'."""
+        if self.page is not None:
+            return f"p. {self.page}"
+        if self.slide is not None:
+            return f"slide {self.slide}"
+        if self.start_time is not None:
+            end = self.end_time if self.end_time is not None else self.start_time
+            return f"{_fmt_time(self.start_time)}-{_fmt_time(end)}"
+        return ""
+
+
+def _fmt_time(seconds: float) -> str:
+    minutes, secs = divmod(int(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+
+
+class RawSegment(BaseModel):
+    """A unit of text produced by a loader (one page, slide or transcript segment)."""
+
+    text: str
+    location: Location = Field(default_factory=Location)
+
+
+class DocumentMeta(BaseModel):
+    """Document-level metadata shared by all its chunks."""
+
+    doc_id: str
+    source_file: str
+    module: str
+    week: int | None = None
+    doc_type: DocType
+    file_hash: str
+    source_url: str | None = None
+    authors: str | None = None
+    year: int | None = None
+
+
+class Chunk(BaseModel):
+    """A retrievable piece of a document, with its location preserved."""
+
+    chunk_id: str
+    text: str
+    chunk_index: int
+    location: Location
+    doc: DocumentMeta
+
+    def to_metadata(self) -> dict[str, str | int | float | None]:
+        """Flatten into the Chroma metadata schema from docs/structure.md."""
+        return {
+            **self.doc.model_dump(mode="json"),
+            **self.location.model_dump(),
+            "chunk_index": self.chunk_index,
+        }
+
+    @classmethod
+    def from_metadata(cls, chunk_id: str, text: str, meta: dict) -> "Chunk":
+        """Rebuild a chunk from Chroma metadata."""
+        return cls(
+            chunk_id=chunk_id,
+            text=text,
+            chunk_index=meta["chunk_index"],
+            location=Location.model_validate(meta),
+            doc=DocumentMeta.model_validate(meta),
+        )
+
+
+class RetrievedChunk(BaseModel):
+    """A chunk returned by the retriever with its relevance score (cosine similarity)."""
+
+    chunk: Chunk
+    score: float
+
+
+class SourceRef(BaseModel):
+    """A numbered source shown under an answer."""
+
+    number: int
+    source_file: str
+    location_label: str
+    module: str
+    week: int | None
+    snippet: str
+    score: float
+
+
+class Answer(BaseModel):
+    """A grounded answer from the QA service."""
+
+    text: str
+    sources: list[SourceRef]
+    grounded: bool  # False when retrieval was below the relevance threshold
+
+
+class LLMUsage(BaseModel):
+    """Token counts reported by the provider."""
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+class LLMResponse(BaseModel):
+    """Provider-agnostic generation result."""
+
+    text: str
+    model: str
+    usage: LLMUsage = Field(default_factory=LLMUsage)
+
+
+class Message(BaseModel):
+    """One turn in a conversation sent to the LLM."""
+
+    role: str  # "user" or "assistant"
+    content: str
+
+
+class IngestResult(BaseModel):
+    """Outcome of ingesting one file."""
+
+    source_file: str
+    status: str  # "added", "replaced", "skipped", "failed"
+    chunks: int = 0
+    error: str | None = None

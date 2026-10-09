@@ -1,0 +1,79 @@
+# Study Bot
+
+A personal, local-first study assistant for an MSc in AI. It ingests lecture slides, readings,
+papers, notes and recordings, and answers questions **grounded in and cited back to those
+materials** using retrieval-augmented generation (RAG).
+
+Everything runs for free: local embeddings (`BAAI/bge-small-en-v1.5`), a local vector DB
+(ChromaDB), local SQLite, and the Google Gemini API free tier for generation.
+
+See [docs/overview.md](docs/overview.md) for goals and architecture and
+[docs/structure.md](docs/structure.md) for the layout, schemas and CLI.
+
+> **Privacy:** on the Gemini API free tier, Google may use prompts and responses to improve its
+> products. Don't ingest or ask about confidential material (unpublished research data, personal
+> information). Embeddings and storage stay on your PC; only the top-k retrieved chunks for a
+> question are sent to the API.
+
+## Setup
+
+1. Install Python 3.11+ and [uv](https://docs.astral.sh/uv/) (`pip install uv` works).
+2. Install dependencies:
+
+   ```bash
+   uv sync
+   ```
+
+3. Get a free Gemini API key:
+   1. Go to [Google AI Studio](https://aistudio.google.com/) and sign in with a Google account.
+   2. Click **Get API key** → **Create API key**.
+   3. Copy the key.
+4. Create your `.env`:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Paste the key into `GEMINI_API_KEY=`. Free-tier model names change over time; check AI Studio
+   and update `MODEL_MAIN` / `MODEL_FAST` if needed.
+
+The first ingestion downloads the embedding model (~130 MB) from Hugging Face; after that it runs
+offline.
+
+## Usage
+
+```bash
+# Ingest PDFs (file or folder, recursive). Files in data/raw/<module>/week_<nn>/
+# get module and week metadata automatically.
+uv run study-bot ingest data/raw/deep-learning
+uv run study-bot ingest notes.pdf --module deep-learning --week 3 --type slides
+
+# Ask a question from the command line
+uv run study-bot ask "What is backpropagation?" --module deep-learning
+
+# See today's Gemini API usage
+uv run study-bot usage --today
+
+# Web UI (PC: http://localhost:8501)
+uv run streamlit run src/study_bot/ui/app.py
+```
+
+## Evaluation
+
+Fill in `eval/questions.jsonl` with questions about your own materials, then:
+
+```bash
+uv run python eval/run_eval.py --retrieval-only
+```
+
+This measures retrieval hit rate (is an expected source in the top 5?) fully locally.
+
+## Development
+
+```bash
+uv run pytest -m "not slow"   # fast tests, no network, no real models
+uv run pytest                 # includes the slow test that loads the real embedding model
+uv run ruff format . && uv run ruff check .
+```
+
+Tests never call the real Gemini API: a fake LLM provider and a stub embedder are used instead.
