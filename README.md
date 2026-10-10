@@ -21,6 +21,12 @@ Double-click **`run.bat`**. On first run it installs dependencies, creates `.env
 Notepad so you can paste your Gemini API key, then starts the app and opens
 `http://localhost:8501` in your browser. Close the window to stop it.
 
+## On your phone
+
+Set `APP_PASSWORD` in `.env`, then double-click **`run-phone.bat`** and open the address it
+prints on your phone (same Wi-Fi, or anywhere with Tailscale). Step-by-step guide:
+[docs/phone-access.md](docs/phone-access.md).
+
 ## Setup
 
 1. Install Python 3.11+ and [uv](https://docs.astral.sh/uv/) (`pip install uv` works).
@@ -73,6 +79,9 @@ uv run streamlit run src/study_bot/ui/app.py
   **[W2]**, in a separate *From the web* section. Web search is free and adds no Gemini requests.
   Wikipedia needs `CONTACT_EMAIL` in `.env`; a free Semantic Scholar API key makes paper search
   more reliable.
+- **Files page:** upload PDFs, PowerPoint (.pptx), Word (.docx), Markdown/TXT and lecture
+  recordings (mp3, m4a, wav, mp4, …) into a module; recordings are transcribed on your PC with
+  Whisper (once, cached in `data/transcripts/`). Re-ingest or delete files from the list.
 - **Follow-ups:** under each answer, tap *Explain simpler*, *Give an example*, *Go deeper* or
   *Quiz me on this*, or one of the suggested questions.
 

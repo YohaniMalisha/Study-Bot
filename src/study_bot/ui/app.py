@@ -7,6 +7,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from study_bot.ui.auth import require_password
 from study_bot.ui.layout import inject_style, sidebar_usage
 
 PAGES_DIR = Path(__file__).parent / "pages"
@@ -18,6 +19,7 @@ st.set_page_config(
     initial_sidebar_state="auto",  # open on desktop, collapsed on phones
 )
 inject_style()
+require_password()  # no-op unless APP_PASSWORD is set
 st.sidebar.markdown("### 📚 Study Bot")
 
 navigation = st.navigation(

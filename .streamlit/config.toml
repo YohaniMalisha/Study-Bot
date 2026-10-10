@@ -1,4 +1,4 @@
-# Streamlit settings. run.bat passes --server.address localhost; phone access comes in Phase 2.
+# Streamlit settings. run.bat binds to localhost; run-phone.bat binds 0.0.0.0 (password required).
 
 [server]
 maxUploadSize = 1024  # MB, for lecture recordings
