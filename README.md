@@ -15,6 +15,12 @@ See [docs/overview.md](docs/overview.md) for goals and architecture and
 > information). Embeddings and storage stay on your PC; only the top-k retrieved chunks for a
 > question are sent to the API.
 
+## Quick start (Windows)
+
+Double-click **`run.bat`**. On first run it installs dependencies, creates `.env` and opens it in
+Notepad so you can paste your Gemini API key, then starts the app and opens
+`http://localhost:8501` in your browser. Close the window to stop it.
+
 ## Setup
 
 1. Install Python 3.11+ and [uv](https://docs.astral.sh/uv/) (`pip install uv` works).
