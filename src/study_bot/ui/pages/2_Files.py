@@ -1,0 +1,134 @@
+"""Files: upload materials into modules, see what's in the library, re-ingest or delete."""
+
+import streamlit as st
+
+from study_bot.models import IngestResult
+from study_bot.services.chats import document_title, module_title
+from study_bot.store.registry import DocumentRecord
+from study_bot.ui.layout import get_container
+
+NEW_MODULE = "＋ New module…"
+_STATUS_ICONS = {"added": "✅", "replaced": "🔄", "skipped": "⏭️", "failed": "❌"}
+
+container = get_container()
+library = container.library
+
+st.title("📁 Files")
+st.caption(
+    "🔒 Files, embeddings and transcripts stay on this PC. Only the few passages relevant to "
+    "each question are sent to Gemini, and on the free tier Google may use them to improve its "
+    "products, so don't upload confidential material."
+)
+
+
+def _show_results(results: list[IngestResult]) -> None:
+    for r in results:
+        name = r.source_file.rsplit("/", 1)[-1]
+        if r.status == "failed":
+            st.error(f"{_STATUS_ICONS['failed']} {name}: {r.error}")
+        else:
+            st.success(f"{_STATUS_ICONS[r.status]} {name} · {r.status} ({r.chunks} chunks)")
+
+
+def _reingest(doc_id: str) -> None:
+    try:
+        st.session_state.file_results = [library.reingest(doc_id)]
+    except (KeyError, FileNotFoundError) as exc:
+        st.session_state.file_error = str(exc)
+
+
+def _delete(doc_id: str) -> None:
+    library.delete(doc_id)
+    st.toast("Deleted", icon="🗑️")
+
+
+# --- Add files ---
+modules = library.modules()
+with st.container(border=True):
+    st.markdown("#### Add files")
+    options = [m.folder for m in modules] + [NEW_MODULE]
+    choice = st.selectbox(
+        "Module",
+        options,
+        format_func=lambda f: f if f == NEW_MODULE else f"📘 {f}",
+    )
+    folder = choice
+    if choice == NEW_MODULE:
+        folder = st.text_input("New module name", placeholder="e.g. Machine Learning").strip()
+
+    uploader_key = f"uploader-{st.session_state.get('upload_round', 0)}"
+    files = st.file_uploader(
+        "Files",
+        type=library.extensions(),
+        accept_multiple_files=True,
+        key=uploader_key,
+        help="Same file name in the same module replaces the old version.",
+    )
+    if st.button(
+        "Add to library", type="primary", width="stretch", disabled=not (files and folder)
+    ):
+        results = []
+        progress = st.progress(0.0, text="Adding files…")
+        for i, f in enumerate(files, start=1):
+            progress.progress((i - 1) / len(files), text=f"Processing {f.name} ({i}/{len(files)})…")
+            try:
+                results.append(library.add_file(folder, f.name, f.getvalue()))
+            except ValueError as exc:
+                results.append(IngestResult(source_file=f.name, status="failed", error=str(exc)))
+        progress.empty()
+        st.session_state.file_results = results
+        st.session_state.upload_round = (
+            st.session_state.get("upload_round", 0) + 1
+        )  # clear uploader
+        st.rerun()
+
+if results := st.session_state.pop("file_results", None):
+    _show_results(results)
+if error := st.session_state.pop("file_error", None):
+    st.error(error)
+
+
+# --- Library ---
+def _render_document(doc: DocumentRecord) -> None:
+    name_col, menu_col = st.columns([0.88, 0.12], vertical_alignment="center")
+    title = document_title(doc.source_file) or doc.source_file.rsplit("/", 1)[-1]
+    name_col.markdown(f"**{title}**")
+    meta = [doc.doc_type, f"{doc.chunk_count} chunks"]
+    if doc.week is not None:
+        meta.insert(1, f"week {doc.week}")
+    name_col.caption(" · ".join(meta) + f"  \n{doc.source_file.rsplit('/', 1)[-1]}")
+    with menu_col.popover("", icon=":material/more_vert:", help="File options"):
+        st.button(
+            "Re-ingest",
+            key=f"re-{doc.doc_id}",
+            icon=":material/refresh:",
+            width="stretch",
+            on_click=_reingest,
+            args=(doc.doc_id,),
+        )
+        confirm = st.checkbox(
+            "Yes, delete it (also removes the file from data\\raw)", key=f"cf-{doc.doc_id}"
+        )
+        st.button(
+            "Delete",
+            key=f"del-{doc.doc_id}",
+            icon=":material/delete:",
+            width="stretch",
+            disabled=not confirm,
+            on_click=_delete,
+            args=(doc.doc_id,),
+        )
+
+
+st.markdown("#### Your library")
+modules = library.modules()
+total = sum(len(m.documents) for m in modules)
+if not total:
+    st.info("No documents yet. Add files above.")
+for info in modules:
+    if not info.documents:
+        continue
+    count = len(info.documents)
+    with st.expander(f"📘 {module_title(info.slug)} · {count} file{'s' * (count != 1)}"):
+        for doc in info.documents:
+            _render_document(doc)

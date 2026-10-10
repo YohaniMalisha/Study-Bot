@@ -117,11 +117,15 @@ class IngestionPipeline:
         module: str | None = None,
         week: int | None = None,
         doc_type: DocType | None = None,
+        force: bool = False,
     ) -> IngestResult:
-        """Ingest one file. Explicit module/week/doc_type override values inferred from the path."""
+        """Ingest one file. Explicit module/week/doc_type override values inferred from the path.
+
+        `force` re-processes the file even if its hash is unchanged (e.g. after a loader update).
+        """
         source_file = self._source_name(path)
         try:
-            return self._ingest(path, source_file, module, week, doc_type)
+            return self._ingest(path, source_file, module, week, doc_type, force)
         except Exception as exc:  # one bad file must not stop a folder ingest
             logger.exception("Failed to ingest %s", path)
             return IngestResult(source_file=source_file, status="failed", error=str(exc))
@@ -133,6 +137,7 @@ class IngestionPipeline:
         module: str | None,
         week: int | None,
         doc_type: DocType | None,
+        force: bool = False,
     ) -> IngestResult:
         inferred_module, inferred_week = infer_module_week(path, self.settings.raw_dir)
         module = slugify(module) if module else inferred_module
@@ -143,7 +148,7 @@ class IngestionPipeline:
         file_hash = file_sha256(path)
         doc_id = doc_id_for(source_file)
         existing = self.registry.get_document(doc_id)
-        if existing and existing.file_hash == file_hash:
+        if existing and existing.file_hash == file_hash and not force:
             return IngestResult(
                 source_file=source_file, status="skipped", chunks=existing.chunk_count
             )

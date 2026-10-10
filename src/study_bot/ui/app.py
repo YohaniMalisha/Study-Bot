@@ -23,6 +23,7 @@ st.sidebar.markdown("### 📚 Study Bot")
 navigation = st.navigation(
     [
         st.Page(PAGES_DIR / "1_Chat.py", title="Chat", icon="💬", default=True),
+        st.Page(PAGES_DIR / "2_Files.py", title="Files", icon="📁"),
     ]
 )
 navigation.run()
