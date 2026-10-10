@@ -30,6 +30,12 @@ _DOC_TYPE_HINTS: list[tuple[str, DocType]] = [
     ("note", DocType.NOTES),
     ("transcript", DocType.TRANSCRIPT),
 ]
+_DOC_TYPE_BY_EXTENSION = {
+    ".pptx": DocType.SLIDES,
+    ".md": DocType.NOTES,
+    ".markdown": DocType.NOTES,
+    ".txt": DocType.NOTES,
+}
 
 
 def file_sha256(path: Path) -> str:
@@ -76,13 +82,13 @@ def infer_module_week(path: Path, raw_dir: Path) -> tuple[str | None, int | None
 
 
 def infer_doc_type(path: Path) -> DocType:
-    """Guess the doc type from the file name and its two parent folders; default `reading`."""
+    """Guess the doc type from the file name and its two parent folders, then the extension."""
     names = [p.lower() for p in path.parts[-3:]]
     for name in reversed(names):
         for hint, doc_type in _DOC_TYPE_HINTS:
             if hint in name:
                 return doc_type
-    return DocType.READING
+    return _DOC_TYPE_BY_EXTENSION.get(path.suffix.lower(), DocType.READING)
 
 
 class IngestionPipeline:

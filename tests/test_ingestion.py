@@ -118,3 +118,23 @@ def test_usage_log(settings: Settings) -> None:
         20,
         1,
     )
+
+
+def test_ingest_pptx_docx_md_end_to_end(pipeline: IngestionPipeline, settings: Settings) -> None:
+    from tests.conftest import FIXTURES
+
+    folder = settings.raw_dir / "big-data"
+    folder.mkdir(parents=True)
+    for name in ("sample.pptx", "sample.docx", "sample.md"):
+        shutil.copy(FIXTURES / name, folder / name)
+    results = pipeline.ingest_path(folder)
+    assert [r.status for r in results] == ["added"] * 3, results
+    types = {
+        d.source_file.rsplit(".", 1)[-1]: d.doc_type for d in pipeline.registry.list_documents()
+    }
+    assert types == {"docx": DocType.READING, "md": DocType.NOTES, "pptx": DocType.SLIDES}
+    slides = pipeline.store.query(
+        pipeline.embedder.embed_query("Tukey EDA 1977"), k=10, where={"doc_type": "slides"}
+    )
+    assert sorted({r.chunk.location.slide for r in slides}) == [1, 2]
+    assert any("Speaker notes: Tukey" in r.chunk.text for r in slides)

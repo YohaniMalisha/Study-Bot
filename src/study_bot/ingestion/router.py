@@ -3,10 +3,18 @@
 from pathlib import Path
 
 from study_bot.ingestion.loaders.base import Loader
+from study_bot.ingestion.loaders.docx import DocxLoader
 from study_bot.ingestion.loaders.pdf import PdfLoader
+from study_bot.ingestion.loaders.pptx import PptxLoader
+from study_bot.ingestion.loaders.text import TextLoader
 
 _LOADERS: dict[str, type[Loader]] = {
     ".pdf": PdfLoader,
+    ".pptx": PptxLoader,
+    ".docx": DocxLoader,
+    ".md": TextLoader,
+    ".markdown": TextLoader,
+    ".txt": TextLoader,
 }
 
 
