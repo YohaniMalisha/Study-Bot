@@ -4,7 +4,12 @@ from pathlib import Path
 import pytest
 
 from study_bot.config import Settings
-from study_bot.ingestion.pipeline import IngestionPipeline, infer_doc_type, infer_module_week
+from study_bot.ingestion.pipeline import (
+    IngestionPipeline,
+    infer_doc_type,
+    infer_module_week,
+    slugify,
+)
 from study_bot.models import DocType
 from study_bot.store.registry import Registry
 from study_bot.store.vector_store import VectorStore
@@ -30,6 +35,20 @@ def test_infer_module_week_from_raw_path(settings: Settings) -> None:
     path = settings.raw_dir / "deep-learning" / "week_03" / "x.pdf"
     assert infer_module_week(path, settings.raw_dir) == ("deep-learning", 3)
     assert infer_module_week(settings.raw_dir / "nlp" / "x.pdf", settings.raw_dir) == ("nlp", None)
+
+
+def test_infer_module_week_from_folder_names_and_file_name(settings: Settings) -> None:
+    raw = settings.raw_dir
+    path = raw / "Big Data and Mining" / "Slides" / "Intro - week 2.pdf"
+    assert infer_module_week(path, raw) == ("big-data-and-mining", 2)
+    assert infer_module_week(raw / "ML" / "Slides" / "Topic 01.pdf", raw) == ("ml", None)
+    assert infer_module_week(raw / "ML" / "week_04" / "x - week 9.pdf", raw) == ("ml", 4)
+    assert infer_module_week(raw / "ML" / "midweek 3.pdf", raw) == ("ml", None)
+
+
+def test_slugify() -> None:
+    assert slugify("Applied Data Programming") == "applied-data-programming"
+    assert slugify("  NLP & LLMs (2026) ") == "nlp-llms-2026"
 
 
 def test_infer_doc_type() -> None:
@@ -71,7 +90,7 @@ def test_changed_file_replaces_old_chunks(
 
 
 def test_explicit_metadata_overrides_path(pipeline: IngestionPipeline, raw_pdf: Path) -> None:
-    pipeline.ingest_file(raw_pdf, module="ml", week=9, doc_type=DocType.NOTES)
+    pipeline.ingest_file(raw_pdf, module="ML", week=9, doc_type=DocType.NOTES)
     [doc] = pipeline.registry.list_documents()
     assert (doc.module, doc.week, doc.doc_type) == ("ml", 9, DocType.NOTES)
 

@@ -36,7 +36,7 @@ def ingest(
     typer.echo("Loading embedding model...")
     results = Container().pipeline.ingest_path(path, module=module, week=week, doc_type=doc_type)
     if not results:
-        typer.echo(f"No supported files found in {path}. Put PDFs in data/raw/<module>/week_<nn>/.")
+        typer.echo("No supported files found.")
         raise typer.Exit(1)
     for r in results:
         line = f"{r.status:>8}  {r.source_file}"

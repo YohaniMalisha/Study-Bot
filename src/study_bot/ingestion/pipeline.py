@@ -21,6 +21,7 @@ from study_bot.store.vector_store import VectorStore
 logger = logging.getLogger(__name__)
 
 _WEEK_DIR = re.compile(r"^week[_\- ]?(\d+)$", re.IGNORECASE)
+_WEEK_IN_NAME = re.compile(r"(?<![a-z])week[\s_\-]*(\d+)", re.IGNORECASE)
 _DOC_TYPE_HINTS: list[tuple[str, DocType]] = [
     ("slide", DocType.SLIDES),
     ("lecture", DocType.SLIDES),
@@ -45,23 +46,33 @@ def doc_id_for(source_file: str) -> str:
     return hashlib.sha1(source_file.encode()).hexdigest()[:16]
 
 
+def slugify(name: str) -> str:
+    """Folder or module name to a slug: 'Big Data and Mining' -> 'big-data-and-mining'."""
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
 def infer_module_week(path: Path, raw_dir: Path) -> tuple[str | None, int | None]:
-    """Read `<module>/week_<nn>/` from a path under the raw data folder."""
-    try:
-        parts = path.resolve().relative_to(raw_dir.resolve()).parts[:-1]
-    except ValueError:
-        parts = path.parts[:-1]
+    """Module and week from the path.
+
+    Under the raw folder the first folder is the module (slugified). The week comes from a
+    `week_<nn>` folder, or failing that from "week N" in the file name.
+    """
+    resolved = path.resolve()
+    under_raw = resolved.is_relative_to(raw_dir.resolve())
+    parts = resolved.relative_to(raw_dir.resolve()).parts[:-1] if under_raw else path.parts[:-1]
+
+    module = parts[0] if under_raw and parts else None
     week = None
-    module = None
     for i, part in enumerate(parts):
         match = _WEEK_DIR.match(part)
         if match:
             week = int(match.group(1))
-            module = parts[i - 1] if i > 0 else None
+            if module is None and i > 0:
+                module = parts[i - 1]
             break
-    if module is None and path.resolve().is_relative_to(raw_dir.resolve()) and parts:
-        module = parts[0]
-    return module, week
+    if week is None and (match := _WEEK_IN_NAME.search(path.stem)):
+        week = int(match.group(1))
+    return (slugify(module) if module else None), week
 
 
 def infer_doc_type(path: Path) -> DocType:
@@ -124,7 +135,7 @@ class IngestionPipeline:
         doc_type: DocType | None,
     ) -> IngestResult:
         inferred_module, inferred_week = infer_module_week(path, self.settings.raw_dir)
-        module = module or inferred_module
+        module = slugify(module) if module else inferred_module
         if not module:
             raise ValueError(
                 "Module unknown: pass --module or place the file under data/raw/<module>/"
