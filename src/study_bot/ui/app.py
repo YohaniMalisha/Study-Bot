@@ -1,17 +1,24 @@
 """Streamlit entry point: `uv run streamlit run src/study_bot/ui/app.py`.
 
-Runs on every page load, so shared pieces (page config, navigation, sidebar) live here.
+Runs on every page load, so shared pieces (page config, style, navigation, sidebar) live here.
 """
 
 from pathlib import Path
 
 import streamlit as st
 
-from study_bot.ui.layout import sidebar_usage
+from study_bot.ui.layout import inject_style, sidebar_usage
 
 PAGES_DIR = Path(__file__).parent / "pages"
 
-st.set_page_config(page_title="Study Bot", page_icon="📚", layout="centered")
+st.set_page_config(
+    page_title="Study Bot",
+    page_icon="📚",
+    layout="centered",
+    initial_sidebar_state="auto",  # open on desktop, collapsed on phones
+)
+inject_style()
+st.sidebar.markdown("### 📚 Study Bot")
 
 navigation = st.navigation(
     [

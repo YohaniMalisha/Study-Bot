@@ -54,8 +54,8 @@ offline.
 uv run study-bot ingest data/raw/deep-learning
 uv run study-bot ingest notes.pdf --module deep-learning --week 3 --type slides
 
-# Ask a question from the command line
-uv run study-bot ask "What is backpropagation?" --module deep-learning
+# Ask a question from the command line (--web adds Wikipedia and papers)
+uv run study-bot ask "What is backpropagation?" --module deep-learning --web
 
 # See today's Gemini API usage
 uv run study-bot usage --today
@@ -63,6 +63,18 @@ uv run study-bot usage --today
 # Web UI (PC: http://localhost:8501)
 uv run streamlit run src/study_bot/ui/app.py
 ```
+
+### In the web app
+
+- **Chats are saved** and listed in the sidebar (Today / Yesterday / …). Use **New chat** to start
+  over, and the **⋯** menu above a chat to rename or delete it.
+- **Sources:** answers cite your slides as **[1]**, **[2]**. Turn on **🌐 Include web sources** to
+  add Wikipedia articles and academic papers (arXiv, Semantic Scholar), cited as **[W1]**,
+  **[W2]**, in a separate *From the web* section. Web search is free and adds no Gemini requests.
+  Wikipedia needs `CONTACT_EMAIL` in `.env`; a free Semantic Scholar API key makes paper search
+  more reliable.
+- **Follow-ups:** under each answer, tap *Explain simpler*, *Give an example*, *Go deeper* or
+  *Quiz me on this*, or one of the suggested questions.
 
 ## Evaluation
 

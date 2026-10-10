@@ -1,0 +1,35 @@
+# Streamlit settings. run.bat passes --server.address localhost; phone access comes in Phase 2.
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+baseRadius = "0.75rem"
+showSidebarBorder = false
+
+[theme.light]
+primaryColor = "#4F46E5"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F4FA"
+textColor = "#1E2130"
+linkColor = "#4F46E5"
+
+[theme.light.sidebar]
+backgroundColor = "#F7F7FB"
+secondaryBackgroundColor = "#ECEDF5"
+
+[theme.dark]
+primaryColor = "#8B85FF"
+backgroundColor = "#15161D"
+secondaryBackgroundColor = "#1F2029"
+textColor = "#E6E7EF"
+linkColor = "#A7A3FF"
+
+[theme.dark.sidebar]
+backgroundColor = "#1A1B23"
+secondaryBackgroundColor = "#262732"

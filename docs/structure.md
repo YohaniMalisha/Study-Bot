@@ -189,8 +189,8 @@ MIN_RELEVANCE_SCORE=0.6               # bge cosine: off-topic ~0.35-0.55, releva
 
 # Exploration (Phase 4)
 PAPER_SEARCH_LIMIT=10
-SEMANTIC_SCHOLAR_API_KEY=            # optional, free, raises rate limits
-CONTACT_EMAIL=                       # sent in User-Agent for polite API use
+SEMANTIC_SCHOLAR_API_KEY=            # optional, free; without it Semantic Scholar is often busy (429)
+CONTACT_EMAIL=                       # needed for Wikipedia (it rejects requests without contact info)
 WEB_SEARCH_ENABLED=false             # optional later: Gemini Google Search grounding, if free on your tier
 
 # Phone access (Phase 2)

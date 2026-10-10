@@ -8,7 +8,9 @@ from study_bot.ingestion.pipeline import IngestionPipeline
 from study_bot.llm.base import LLMProvider
 from study_bot.llm.factory import get_provider
 from study_bot.retrieval.retriever import Retriever
+from study_bot.services.chats import ChatService
 from study_bot.services.qa import QAService
+from study_bot.store.chats import ChatStore
 from study_bot.store.embeddings import SentenceTransformerEmbedder
 from study_bot.store.registry import Registry
 from study_bot.store.vector_store import VectorStore
@@ -55,3 +57,7 @@ class Container:
     @cached_property
     def qa(self) -> QAService:
         return QAService(self.retriever, self.llm, self.web)
+
+    @cached_property
+    def chats(self) -> ChatService:
+        return ChatService(ChatStore(self.settings.db_path))

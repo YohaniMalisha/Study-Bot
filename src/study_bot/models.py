@@ -146,6 +146,25 @@ class Answer(BaseModel):
     suggestions: list[str] = Field(default_factory=list)  # follow-up questions to offer
 
 
+class ChatTurn(BaseModel):
+    """One saved chat message."""
+
+    role: str  # "user" or "assistant"
+    content: str  # what the LLM sees (e.g. a follow-up button's full instruction)
+    display: str  # what the student sees (e.g. "🧒 Explain simpler")
+    sources: list[SourceRef] = Field(default_factory=list)
+    web_sources: list[WebSourceRef] = Field(default_factory=list)
+    suggestions: list[str] = Field(default_factory=list)
+
+
+class ChatSummary(BaseModel):
+    """A saved chat as listed in the sidebar."""
+
+    id: str
+    title: str
+    updated_at: str  # ISO 8601, UTC
+
+
 class LLMUsage(BaseModel):
     """Token counts reported by the provider."""
 

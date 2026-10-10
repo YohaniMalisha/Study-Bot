@@ -78,11 +78,14 @@ def ask(
     question: str,
     module: Annotated[str | None, typer.Option(help="Restrict to a module")] = None,
     week: Annotated[int | None, typer.Option(help="Restrict to a week")] = None,
+    web: Annotated[bool, typer.Option("--web", help="Add Wikipedia and paper sources")] = False,
 ) -> None:
     """Ask a question and get a cited answer."""
     container = Container()
     try:
-        answer = container.qa.ask(question, SearchFilters(module=module, week=week))
+        answer = container.qa.ask(
+            question, SearchFilters(module=module, week=week), include_web=web
+        )
     except LLMError as exc:
         typer.secho(str(exc), fg="red")
         raise typer.Exit(1) from exc
@@ -93,6 +96,10 @@ def ask(
             marker = "*" if s.cited else " "
             location = f", {s.location_label}" if s.location_label else ""
             typer.echo(f" {marker}[{s.number}] {s.source_file}{location}  (score {s.score:.2f})")
+    for w in answer.web_sources:
+        marker = "*" if w.cited else " "
+        typer.echo(f" {marker}[W{w.number}] {w.source.title} ({w.source.provider})  {w.source.url}")
+    if answer.sources or answer.web_sources:
         typer.echo(" (* = cited in the answer)")
 
 

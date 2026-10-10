@@ -1,0 +1,41 @@
+/* Light touch on top of the theme in .streamlit/config.toml. */
+
+/* Comfortable reading width and room above the pinned chat input. */
+.block-container {
+  max-width: 820px;
+  padding-top: 2.5rem;
+  padding-bottom: 6rem;
+}
+
+/* Chat history buttons in the sidebar: left-aligned, single line, ellipsis. */
+[data-testid="stSidebar"] button p {
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
+  margin-top: 0.5rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.72rem;
+}
+
+/* Slightly softer chat messages. */
+[data-testid="stChatMessage"] {
+  border-radius: 1rem;
+  padding: 0.75rem 1rem;
+}
+
+/* Bigger tap targets on phones. */
+@media (max-width: 640px) {
+  .block-container {
+    padding-top: 1.5rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .stButton button {
+    min-height: 2.75rem;
+  }
+}
