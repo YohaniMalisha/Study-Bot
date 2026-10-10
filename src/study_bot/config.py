@@ -55,6 +55,11 @@ class Settings(BaseSettings):
         """SQLite registry file."""
         return self.data_dir / "study_bot.db"
 
+    @property
+    def transcripts_dir(self) -> Path:
+        """Cached transcripts of recordings (JSON), keyed by file hash."""
+        return self.data_dir / "transcripts"
+
 
 @lru_cache
 def get_settings() -> Settings:

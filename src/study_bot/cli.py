@@ -34,6 +34,7 @@ def ingest(
 ) -> None:
     """Ingest documents locally (no API usage)."""
     typer.echo("Loading embedding model...")
+    typer.echo("Recordings are transcribed locally (only once); this can take a few minutes each.")
     results = Container().pipeline.ingest_path(path, module=module, week=week, doc_type=doc_type)
     if not results:
         typer.echo("No supported files found.")

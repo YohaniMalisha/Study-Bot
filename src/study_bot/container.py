@@ -5,6 +5,7 @@ from functools import cached_property
 from study_bot.config import Settings, get_settings
 from study_bot.explore.web import WebSearcher
 from study_bot.ingestion.pipeline import IngestionPipeline
+from study_bot.ingestion.transcribe import Transcriber
 from study_bot.llm.base import LLMProvider
 from study_bot.llm.factory import get_provider
 from study_bot.retrieval.retriever import Retriever
@@ -36,8 +37,14 @@ class Container:
         return VectorStore(self.settings.chroma_dir)
 
     @cached_property
+    def transcriber(self) -> Transcriber:
+        return Transcriber(self.settings.whisper_model, self.settings.transcripts_dir)
+
+    @cached_property
     def pipeline(self) -> IngestionPipeline:
-        return IngestionPipeline(self.settings, self.embedder, self.store, self.registry)
+        return IngestionPipeline(
+            self.settings, self.embedder, self.store, self.registry, self.transcriber
+        )
 
     @cached_property
     def retriever(self) -> Retriever:

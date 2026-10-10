@@ -1,7 +1,10 @@
 """Files: upload materials into modules, see what's in the library, re-ingest or delete."""
 
+from pathlib import Path
+
 import streamlit as st
 
+from study_bot.ingestion.router import is_media
 from study_bot.models import IngestResult
 from study_bot.services.chats import document_title, module_title
 from study_bot.store.registry import DocumentRecord
@@ -62,7 +65,9 @@ with st.container(border=True):
         type=library.extensions(),
         accept_multiple_files=True,
         key=uploader_key,
-        help="Same file name in the same module replaces the old version.",
+        help="Slides, documents, notes and lecture recordings. Recordings are transcribed on "
+        "this PC (about 10-30 min per hour of audio, only once). Uploading a file with the "
+        "same name to the same module replaces the old version.",
     )
     if st.button(
         "Add to library", type="primary", width="stretch", disabled=not (files and folder)
@@ -70,7 +75,12 @@ with st.container(border=True):
         results = []
         progress = st.progress(0.0, text="Adding files…")
         for i, f in enumerate(files, start=1):
-            progress.progress((i - 1) / len(files), text=f"Processing {f.name} ({i}/{len(files)})…")
+            action = (
+                "Transcribing (can take several minutes)"
+                if is_media(Path(f.name))
+                else "Processing"
+            )
+            progress.progress((i - 1) / len(files), text=f"{action} {f.name} ({i}/{len(files)})…")
             try:
                 results.append(library.add_file(folder, f.name, f.getvalue()))
             except ValueError as exc:
