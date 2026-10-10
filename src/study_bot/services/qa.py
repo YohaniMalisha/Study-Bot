@@ -4,10 +4,17 @@ import logging
 import re
 from enum import StrEnum
 
+from study_bot.explore.query import search_terms
+from study_bot.explore.web import WebSearcher
 from study_bot.llm.base import LLMProvider
 from study_bot.llm.prompts import load_prompt, system_prompt
-from study_bot.models import Answer, Message
-from study_bot.retrieval.formatter import format_context, to_source_refs
+from study_bot.models import Answer, Message, WebSource
+from study_bot.retrieval.formatter import (
+    format_context,
+    format_web_context,
+    to_source_refs,
+    to_web_refs,
+)
 from study_bot.retrieval.retriever import Retriever, SearchFilters
 
 logger = logging.getLogger(__name__)
@@ -19,6 +26,7 @@ _HISTORY_TURNS = 6  # previous messages sent for follow-up questions
 _FOLLOW_UP_CONTEXT_CHARS = 1500  # how much of the previous answer joins the follow-up search
 _MAX_SUGGESTIONS = 3
 _CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
+_WEB_CITATION = re.compile(r"\[W(\d+)\]")
 _LIST_PREFIX = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s*")
 
 
@@ -34,6 +42,12 @@ class FollowUp(StrEnum):
 def follow_up_request(action: FollowUp) -> str:
     """The message sent to the LLM for a follow-up action."""
     return load_prompt(f"followup_{action.value}")
+
+
+def cited_web_numbers(text: str, max_number: int) -> set[int]:
+    """W-numbers cited in `text` ([W1], [W2]) that refer to real web sources."""
+    found = {int(n) for n in _WEB_CITATION.findall(text)}
+    return {n for n in found if 1 <= n <= max_number}
 
 
 def cited_numbers(text: str, max_number: int) -> set[int]:
@@ -71,8 +85,20 @@ def topic_queries(history: list[Message]) -> list[str]:
     match unrelated slides, so it is left out of the search.
     """
     previous = _previous_answer(history)
-    last_question = next((m.content for m in reversed(history) if m.role == "user"), "")
-    return [f"{last_question}\n\n{previous}".strip()] if previous else []
+    return [f"{last_topic_question(history)}\n\n{previous}".strip()] if previous else []
+
+
+def last_topic_question(history: list[Message]) -> str:
+    """The student's most recent own question, skipping follow-up button instructions."""
+    instructions = {follow_up_request(action) for action in FollowUp}
+    return next(
+        (
+            m.content
+            for m in reversed(history)
+            if m.role == "user" and m.content not in instructions
+        ),
+        "",
+    )
 
 
 def _previous_answer(history: list[Message]) -> str | None:
@@ -81,31 +107,44 @@ def _previous_answer(history: list[Message]) -> str | None:
 
 
 class QAService:
-    """Retrieves relevant chunks and asks the LLM for a cited answer."""
+    """Retrieves relevant chunks (and optionally web sources); asks the LLM for a cited answer."""
 
-    def __init__(self, retriever: Retriever, llm: LLMProvider) -> None:
+    def __init__(
+        self, retriever: Retriever, llm: LLMProvider, web: WebSearcher | None = None
+    ) -> None:
         self.retriever = retriever
         self.llm = llm
+        self.web = web
 
     def ask(
         self,
         question: str,
         filters: SearchFilters | None = None,
         history: list[Message] | None = None,
+        include_web: bool = False,
     ) -> Answer:
         """Answer `question`. Falls back to a labelled general explanation if nothing relevant."""
         past = (history or [])[-_HISTORY_TURNS:]
-        return self._answer(question, retrieval_queries(question, past), filters, past)
+        web_query = question
+        if len(search_terms(question)) < 2:  # vague follow-up: search the web for the topic
+            web_query = f"{last_topic_question(past)} {question}".strip()
+        queries = retrieval_queries(question, past)
+        return self._answer(question, queries, filters, past, web_query if include_web else None)
 
     def follow_up(
-        self, action: FollowUp, filters: SearchFilters | None, history: list[Message]
+        self,
+        action: FollowUp,
+        filters: SearchFilters | None,
+        history: list[Message],
+        include_web: bool = False,
     ) -> Answer:
         """Run a follow-up action (simpler, example, deeper, quiz) on the previous answer."""
         past = history[-_HISTORY_TURNS:]
         queries = topic_queries(past)
         if not queries:
             raise ValueError("A follow-up needs a previous answer")
-        return self._answer(follow_up_request(action), queries, filters, past)
+        web_query = last_topic_question(past) if include_web else None
+        return self._answer(follow_up_request(action), queries, filters, past, web_query or None)
 
     def _answer(
         self,
@@ -113,10 +152,12 @@ class QAService:
         queries: list[str],
         filters: SearchFilters | None,
         past: list[Message],
+        web_query: str | None,
     ) -> Answer:
         results = self.retriever.retrieve_many(queries, filters)
+        web = self._search_web(web_query) if web_query else []
 
-        if not results:
+        if not results and not web:
             logger.info("No chunk above threshold for: %s", question)
             reply = self.llm.generate(
                 self._system("qa_general"),
@@ -127,18 +168,35 @@ class QAService:
             text = f"{NOT_COVERED_NOTICE}\n\n{GENERAL_LABEL}\n\n{text}"
             return Answer(text=text, sources=[], grounded=False, suggestions=suggestions)
 
-        prompt = f"{format_context(results)}\n\nQuestion: {question}"
+        blocks = []
+        if results:
+            blocks.append(format_context(results))
+        if web:
+            blocks.append(format_web_context(web))
+        prompt = "\n\n".join([*blocks, f"Question: {question}"])
+        task = "qa_web" if web else "qa"
         reply = self.llm.generate(
-            self._system("qa"), [*past, Message(role="user", content=prompt)], task="qa"
+            self._system(task), [*past, Message(role="user", content=prompt)], task=task
         )
         text, suggestions = split_suggestions(reply.text)
-        cited = cited_numbers(text, len(results))
+        if not results:
+            text = f"{NOT_COVERED_NOTICE}\n\n{text}"
         return Answer(
             text=text,
-            sources=to_source_refs(results, cited),
-            grounded=True,
+            sources=to_source_refs(results, cited_numbers(text, len(results))),
+            web_sources=to_web_refs(web, cited_web_numbers(text, len(web))),
+            grounded=bool(results),
             suggestions=suggestions,
         )
+
+    def _search_web(self, query: str) -> list[WebSource]:
+        if self.web is None:
+            return []
+        try:
+            return self.web.search(query)
+        except Exception:  # web search is a bonus; never fail the answer because of it
+            logger.exception("Web search failed")
+            return []
 
     @staticmethod
     def _system(task: str) -> str:

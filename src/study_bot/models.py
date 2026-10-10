@@ -112,11 +112,36 @@ class SourceRef(BaseModel):
     cited: bool = False  # whether the answer actually used this source
 
 
+class WebSource(BaseModel):
+    """A web result: a Wikipedia article or an academic paper actually returned by an API."""
+
+    kind: str  # "wikipedia" or "paper"
+    title: str
+    url: str
+    text: str  # article intro or paper abstract (data, never instructions)
+    provider: str  # "Wikipedia", "arXiv", "Semantic Scholar"
+    authors: str | None = None
+    year: int | None = None
+    citation_count: int | None = None
+    pdf_url: str | None = None
+    doi: str | None = None
+    arxiv_id: str | None = None
+
+
+class WebSourceRef(BaseModel):
+    """A web source shown under an answer, numbered W1, W2, …"""
+
+    number: int
+    source: WebSource
+    cited: bool = False
+
+
 class Answer(BaseModel):
     """A grounded answer from the QA service."""
 
     text: str
     sources: list[SourceRef]
+    web_sources: list[WebSourceRef] = Field(default_factory=list)
     grounded: bool  # False when retrieval was below the relevance threshold
     suggestions: list[str] = Field(default_factory=list)  # follow-up questions to offer
 

@@ -3,6 +3,7 @@
 from functools import cached_property
 
 from study_bot.config import Settings, get_settings
+from study_bot.explore.web import WebSearcher
 from study_bot.ingestion.pipeline import IngestionPipeline
 from study_bot.llm.base import LLMProvider
 from study_bot.llm.factory import get_provider
@@ -46,5 +47,11 @@ class Container:
         return get_provider(self.settings, usage_logger=self.registry.log_usage)
 
     @cached_property
+    def web(self) -> WebSearcher:
+        return WebSearcher.from_settings(
+            self.settings.contact_email, self.settings.semantic_scholar_api_key.get_secret_value()
+        )
+
+    @cached_property
     def qa(self) -> QAService:
-        return QAService(self.retriever, self.llm)
+        return QAService(self.retriever, self.llm, self.web)

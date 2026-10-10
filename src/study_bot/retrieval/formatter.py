@@ -1,6 +1,6 @@
 """Turns retrieved chunks into numbered, labelled context blocks and source references."""
 
-from study_bot.models import RetrievedChunk, SourceRef
+from study_bot.models import RetrievedChunk, SourceRef, WebSource, WebSourceRef
 
 _SNIPPET_CHARS = 400
 
@@ -40,3 +40,26 @@ def to_source_refs(results: list[RetrievedChunk], cited: set[int]) -> list[Sourc
             )
         )
     return refs
+
+
+def web_source_label(source: WebSource) -> str:
+    """e.g. 'Exploratory data analysis (Wikipedia)' or 'Title (arXiv; Smith et al.; 2021)'."""
+    meta = [source.provider]
+    if source.authors:
+        meta.append(source.authors)
+    if source.year:
+        meta.append(str(source.year))
+    return f"{source.title} ({'; '.join(meta)})"
+
+
+def format_web_context(sources: list[WebSource]) -> str:
+    """Web results numbered W1, W2, … wrapped in <web_sources> tags."""
+    blocks = [f"[W{n}] {web_source_label(s)}\n{s.text}" for n, s in enumerate(sources, start=1)]
+    return "<web_sources>\n" + "\n\n".join(blocks) + "\n</web_sources>"
+
+
+def to_web_refs(sources: list[WebSource], cited: set[int]) -> list[WebSourceRef]:
+    """Web source references for the UI, numbered like the context."""
+    return [
+        WebSourceRef(number=n, source=s, cited=n in cited) for n, s in enumerate(sources, start=1)
+    ]

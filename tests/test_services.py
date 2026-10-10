@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from study_bot.llm.prompts import load_prompt, system_prompt
-from study_bot.models import Chunk, DocType, DocumentMeta, Location, Message
+from study_bot.models import Chunk, DocType, DocumentMeta, Location, Message, WebSource
 from study_bot.retrieval.retriever import Retriever
 from study_bot.services.qa import (
     GENERAL_LABEL,
@@ -12,6 +12,7 @@ from study_bot.services.qa import (
     FollowUp,
     QAService,
     cited_numbers,
+    cited_web_numbers,
     follow_up_request,
     retrieval_queries,
     split_suggestions,
@@ -137,3 +138,83 @@ def test_follow_up_without_history_raises(retriever: Retriever) -> None:
 def test_all_follow_up_prompts_exist() -> None:
     for action in FollowUp:
         assert len(follow_up_request(action)) > 50
+
+
+class FakeWeb:
+    """WebSearcher stand-in."""
+
+    def __init__(self, results: list[WebSource]) -> None:
+        self.results = results
+        self.queries: list[str] = []
+
+    def search(self, query: str) -> list[WebSource]:
+        self.queries.append(query)
+        return self.results
+
+
+WIKI = WebSource(
+    kind="wikipedia",
+    title="Backpropagation",
+    url="https://en.wikipedia.org/wiki/Backpropagation",
+    text="Backpropagation computes gradients efficiently.",
+    provider="Wikipedia",
+)
+
+
+def test_web_answer_has_both_source_kinds(retriever: Retriever) -> None:
+    llm = FakeLLM(["### From your materials\nChain rule [1].\n### From the web\nHistory [W1]."])
+    web = FakeWeb([WIKI])
+    answer = QAService(retriever, llm, web).ask("backpropagation chain rule", include_web=True)
+    assert answer.grounded and answer.sources[0].cited
+    assert answer.web_sources[0].cited and answer.web_sources[0].source.title == "Backpropagation"
+    call = llm.calls[-1]
+    assert call["task"] == "qa_web" and "<web_sources>" in call["messages"][-1].content
+    assert "[W1] Backpropagation (Wikipedia)" in call["messages"][-1].content
+    assert web.queries == ["backpropagation chain rule"]
+
+
+def test_web_off_by_default(retriever: Retriever) -> None:
+    web = FakeWeb([WIKI])
+    answer = QAService(retriever, FakeLLM(), web).ask("backpropagation chain rule")
+    assert web.queries == [] and answer.web_sources == []
+
+
+def test_web_only_answer_gets_not_covered_notice(retriever: Retriever) -> None:
+    llm = FakeLLM(["### From the web\nDiffusion models denoise [W1]."])
+    answer = QAService(retriever, llm, FakeWeb([WIKI])).ask(
+        "What is a diffusion model?", include_web=True
+    )
+    assert not answer.grounded and answer.sources == []
+    assert answer.text.startswith(NOT_COVERED_NOTICE) and answer.web_sources[0].cited
+    assert "<sources>" not in llm.calls[-1]["messages"][-1].content
+
+
+def test_web_failure_falls_back_to_materials(retriever: Retriever) -> None:
+    class Broken:
+        def search(self, query: str) -> list[WebSource]:
+            raise RuntimeError("offline")
+
+    answer = QAService(retriever, FakeLLM(), Broken()).ask(
+        "backpropagation chain rule", include_web=True
+    )
+    assert answer.grounded and answer.web_sources == []
+
+
+def test_follow_up_web_query_uses_the_real_question(retriever: Retriever) -> None:
+    web = FakeWeb([WIKI])
+    service = QAService(retriever, FakeLLM(), web)
+    history = [
+        *HISTORY,
+        Message(role="user", content=follow_up_request(FollowUp.SIMPLER)),
+        Message(role="assistant", content="Simpler: it passes blame backwards [1]."),
+    ]
+    service.follow_up(FollowUp.EXAMPLE, None, history, include_web=True)
+    service.ask("why?", history=HISTORY, include_web=True)
+    assert web.queries == [
+        "How does backpropagation work?",
+        "How does backpropagation work? why?",
+    ]
+
+
+def test_cited_web_numbers() -> None:
+    assert cited_web_numbers("a [W1] b [W3][2] c [W9]", max_number=3) == {1, 3}
