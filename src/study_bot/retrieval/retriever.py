@@ -36,4 +36,21 @@ class Retriever:
 
     def retrieve(self, query: str, filters: SearchFilters | None = None) -> list[RetrievedChunk]:
         """Top-k chunks whose score clears the relevance threshold (may be empty)."""
-        return [r for r in self.search(query, filters) if r.score >= self.min_score]
+        return self.retrieve_many([query], filters)
+
+    def retrieve_many(
+        self, queries: list[str], filters: SearchFilters | None = None
+    ) -> list[RetrievedChunk]:
+        """Search with several queries and merge the results.
+
+        A chunk found by more than one query keeps its best score. Returns the overall top-k
+        that clear the relevance threshold, best first.
+        """
+        best: dict[str, RetrievedChunk] = {}
+        for query in queries:
+            for r in self.search(query, filters):
+                current = best.get(r.chunk.chunk_id)
+                if current is None or r.score > current.score:
+                    best[r.chunk.chunk_id] = r
+        ranked = sorted(best.values(), key=lambda r: r.score, reverse=True)[: self.top_k]
+        return [r for r in ranked if r.score >= self.min_score]

@@ -118,6 +118,7 @@ class Answer(BaseModel):
     text: str
     sources: list[SourceRef]
     grounded: bool  # False when retrieval was below the relevance threshold
+    suggestions: list[str] = Field(default_factory=list)  # follow-up questions to offer
 
 
 class LLMUsage(BaseModel):

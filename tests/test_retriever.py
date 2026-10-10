@@ -59,3 +59,11 @@ def test_formatter_numbers_and_labels_sources() -> None:
         (1, False, "p. 4"),
         (2, True, "p. 2"),
     ]
+
+
+def test_retrieve_many_merges_and_keeps_best_score(retriever: Retriever) -> None:
+    single = retriever.search("chain rule backpropagation")
+    best_a = next(r.score for r in single if r.chunk.doc.doc_id == "a")
+    merged = retriever.retrieve_many(["cooking recipe", "chain rule backpropagation"])
+    assert [r.chunk.doc.doc_id for r in merged] == ["a"]
+    assert merged[0].score == pytest.approx(best_a)

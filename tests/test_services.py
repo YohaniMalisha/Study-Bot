@@ -5,7 +5,18 @@ import pytest
 from study_bot.llm.prompts import load_prompt, system_prompt
 from study_bot.models import Chunk, DocType, DocumentMeta, Location, Message
 from study_bot.retrieval.retriever import Retriever
-from study_bot.services.qa import GENERAL_LABEL, NOT_COVERED_NOTICE, QAService, cited_numbers
+from study_bot.services.qa import (
+    GENERAL_LABEL,
+    NOT_COVERED_NOTICE,
+    SUGGESTIONS_MARKER,
+    FollowUp,
+    QAService,
+    cited_numbers,
+    follow_up_request,
+    retrieval_queries,
+    split_suggestions,
+    topic_queries,
+)
 from study_bot.store.vector_store import VectorStore
 from tests.conftest import FakeLLM, StubEmbedder
 
@@ -67,3 +78,62 @@ def test_history_is_passed_before_question(retriever: Retriever) -> None:
     history = [Message(role="user", content="hi"), Message(role="assistant", content="hello")]
     QAService(retriever, llm).ask("chain rule", history=history)
     assert [m.content for m in llm.calls[0]["messages"][:2]] == ["hi", "hello"]
+
+
+def test_split_suggestions() -> None:
+    text = "Answer [1].\n\n[[FOLLOW-UPS]]\n1. What is X?\n- Why Y?\n\n* How Z?\nExtra one?"
+    assert split_suggestions(text) == ("Answer [1].", ["What is X?", "Why Y?", "How Z?"])
+    assert split_suggestions("No marker here.") == ("No marker here.", [])
+
+
+def test_answer_strips_suggestions_and_returns_them(retriever: Retriever) -> None:
+    llm = FakeLLM(["It applies the chain rule [1].\n[[FOLLOW-UPS]]\nWhat is a gradient?"])
+    answer = QAService(retriever, llm).ask("backpropagation chain rule")
+    assert answer.text == "It applies the chain rule [1]."
+    assert answer.suggestions == ["What is a gradient?"]
+    assert SUGGESTIONS_MARKER in llm.calls[0]["system"]
+
+
+def test_retrieval_queries_add_previous_answer_for_follow_ups() -> None:
+    assert retrieval_queries("q", []) == ["q"]
+    history = [Message(role="user", content="u"), Message(role="assistant", content="prev")]
+    assert retrieval_queries("simpler", history) == ["simpler", "simpler\n\nprev"]
+
+
+HISTORY = [
+    Message(role="user", content="How does backpropagation work?"),
+    Message(role="assistant", content="Backpropagation applies the chain rule [1]."),
+]
+
+
+def test_vague_typed_follow_up_still_finds_sources(retriever: Retriever) -> None:
+    """'Sorry, could you repeat?' has no topic words; the previous answer must carry the search."""
+    service = QAService(retriever, FakeLLM())
+    assert not service.ask("Sorry, could you repeat?").grounded  # alone: nothing
+    assert service.ask("Sorry, could you repeat?", history=HISTORY).grounded
+
+
+def test_follow_up_action_searches_topic_and_sends_instruction(retriever: Retriever) -> None:
+    llm = FakeLLM()
+    answer = QAService(retriever, llm).follow_up(FollowUp.SIMPLER, None, HISTORY)
+    assert answer.grounded and answer.sources[0].location_label == "p. 1"
+    sent = llm.calls[-1]["messages"]
+    assert sent[0].content == "How does backpropagation work?"
+    assert "<sources>" in sent[-1].content and "more simply" in sent[-1].content
+
+
+def test_topic_queries() -> None:
+    assert topic_queries([]) == []
+    assert topic_queries(HISTORY) == [
+        "How does backpropagation work?\n\nBackpropagation applies the chain rule [1]."
+    ]
+
+
+def test_follow_up_without_history_raises(retriever: Retriever) -> None:
+    with pytest.raises(ValueError):
+        QAService(retriever, FakeLLM()).follow_up(FollowUp.QUIZ, None, [])
+
+
+def test_all_follow_up_prompts_exist() -> None:
+    for action in FollowUp:
+        assert len(follow_up_request(action)) > 50
