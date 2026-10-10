@@ -1,0 +1,88 @@
+{
+  // Run and Debug panel (Ctrl+Shift+D): pick a configuration, then press the green ▶ (or F5).
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "▶ Study Bot: open web app",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "streamlit",
+      "args": [
+        "run", "src/study_bot/ui/app.py",
+        "--server.address", "localhost",
+        "--server.port", "8501",
+        "--server.headless", "true",
+        "--browser.gatherUsageStats", "false"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "serverReadyAction": {
+        "pattern": "URL: (https?://\S+)",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "📥 Ingest all materials in data/raw",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "study_bot.cli",
+      "args": ["ingest", "data/raw"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "❓ Ask a question (CLI)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "study_bot.cli",
+      "args": ["ask", "${input:question}"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "📋 List ingested documents",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "study_bot.cli",
+      "args": ["list"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "📊 Gemini usage",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "study_bot.cli",
+      "args": ["usage"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "🎯 Retrieval eval",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/eval/run_eval.py",
+      "args": ["--retrieval-only"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "🧪 Run tests (fast)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-m", "not slow", "-q"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "question",
+      "type": "promptString",
+      "description": "Your question about your materials"
+    }
+  ]
+}
