@@ -8,7 +8,8 @@ from pydantic import BaseModel
 
 from study_bot.config import Settings
 from study_bot.ingestion.pipeline import IngestionPipeline, slugify
-from study_bot.ingestion.router import supported_extensions
+from study_bot.ingestion.router import is_media, supported_extensions
+from study_bot.ingestion.transcribe import Transcript
 from study_bot.models import IngestResult
 from study_bot.store.registry import DocumentRecord, Registry
 
@@ -102,6 +103,14 @@ class LibraryService:
         if delete_file and path.is_file() and path.resolve().is_relative_to(raw):
             path.unlink()
             logger.info("Deleted file %s", path)
+
+    def transcript(self, doc_id: str) -> Transcript | None:
+        """The cached transcript of a recording, or None for other documents."""
+        doc = self._get(doc_id)
+        cache_file = self.settings.transcripts_dir / f"{doc.file_hash}.json"
+        if not is_media(Path(doc.source_file)) or not cache_file.is_file():
+            return None
+        return Transcript.model_validate_json(cache_file.read_text(encoding="utf-8"))
 
     def _get(self, doc_id: str) -> DocumentRecord:
         doc = self.registry.get_document(doc_id)

@@ -36,6 +36,21 @@ class Transcript(BaseModel):
     duration: float | None = None
     segments: list[TranscriptSegment]
 
+    def to_text(self) -> str:
+        """Readable transcript: a header, then one '[m:ss] text' line per segment."""
+        header = f"Transcript of {self.source_name}"
+        if self.duration:
+            header += f" ({format_timestamp(self.duration)})"
+        lines = [f"[{format_timestamp(s.start)}] {s.text}" for s in self.segments]
+        return "\n".join([header, "", *lines]) + "\n"
+
+
+def format_timestamp(seconds: float) -> str:
+    """75 -> '1:15', 3725 -> '1:02:05'."""
+    minutes, secs = divmod(int(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+
 
 class SpeechModel(Protocol):
     """The part of faster_whisper.WhisperModel we use (stubbed in tests)."""

@@ -120,3 +120,52 @@ def test_decode_audio_returns_16k_mono_floats() -> None:
     assert samples.dtype.name == "float32" and samples.ndim == 1
     assert 2 < len(samples) / SAMPLE_RATE < 10  # a few seconds of speech
     assert 0 < abs(samples).max() <= 1.0
+
+
+def test_transcript_to_text() -> None:
+    from study_bot.ingestion.transcribe import Transcript, format_timestamp
+
+    transcript = Transcript(
+        file_hash="h",
+        source_name="Lecture 3.mp4",
+        model="small",
+        duration=3725.0,
+        segments=[TranscriptSegment(start=75, end=80, text="Backpropagation.")],
+    )
+    assert transcript.to_text() == (
+        "Transcript of Lecture 3.mp4 (1:02:05)\n\n[1:15] Backpropagation.\n"
+    )
+    assert format_timestamp(5) == "0:05"
+
+
+def test_library_finds_transcript_and_files_page_shows_it(
+    settings: Settings, transcriber: Transcriber, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from streamlit.testing.v1 import AppTest
+
+    from study_bot.container import Container
+    from study_bot.ui import layout
+
+    container = Container(settings)
+    container.embedder = StubEmbedder()
+    container.transcriber = transcriber
+    container.library.add_file("Deep Learning", "week1.wav", (FIXTURES / "sample.wav").read_bytes())
+    container.library.add_file("Deep Learning", "notes.md", (FIXTURES / "sample.md").read_bytes())
+    docs = {d.source_file.rsplit("/", 1)[-1]: d for d in container.registry.list_documents()}
+
+    transcript = container.library.transcript(docs["week1.wav"].doc_id)
+    assert (
+        transcript is not None
+        and "[0:00] Today we look at backpropagation." in transcript.to_text()
+    )
+    assert container.library.transcript(docs["notes.md"].doc_id) is None
+
+    monkeypatch.setattr(layout, "get_container", lambda: container)
+    at = AppTest.from_file(str(Path(layout.__file__).parent / "app.py"), default_timeout=30)
+    at.switch_page("pages/2_Files.py").run()
+    keys = {b.key for b in at.button}
+    assert f"tr-{docs['week1.wav'].doc_id}" in keys
+    assert f"tr-{docs['notes.md'].doc_id}" not in keys  # only recordings have transcripts
+    at.button(key=f"tr-{docs['week1.wav'].doc_id}").click().run()
+    assert not at.exception, at.exception
+    assert "Today we look at backpropagation." in at.code[0].value

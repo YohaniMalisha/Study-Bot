@@ -99,6 +99,29 @@ if error := st.session_state.pop("file_error", None):
 
 
 # --- Library ---
+@st.dialog("Transcript", width="large")
+def _show_transcript(doc: DocumentRecord) -> None:
+    """Read a recording's transcript, copy it, or download it as .txt."""
+    transcript = library.transcript(doc.doc_id)
+    if transcript is None:
+        st.info("No transcript found for this file. Try Re-ingest.")
+        return
+    stem = Path(doc.source_file).stem
+    st.caption(
+        f"{transcript.source_name} · {len(transcript.segments)} segments · "
+        f"Whisper '{transcript.model}'"
+    )
+    st.download_button(
+        "Download .txt",
+        data=transcript.to_text(),
+        file_name=f"{stem} - transcript.txt",
+        mime="text/plain",
+        icon=":material/download:",
+        width="stretch",
+    )
+    st.code(transcript.to_text(), language=None, wrap_lines=True, height=420)
+
+
 def _render_document(doc: DocumentRecord) -> None:
     name_col, menu_col = st.columns([0.88, 0.12], vertical_alignment="center")
     title = document_title(doc.source_file) or doc.source_file.rsplit("/", 1)[-1]
@@ -108,6 +131,13 @@ def _render_document(doc: DocumentRecord) -> None:
         meta.insert(1, f"week {doc.week}")
     name_col.caption(" · ".join(meta) + f"  \n{doc.source_file.rsplit('/', 1)[-1]}")
     with menu_col.popover("", icon=":material/more_vert:", help="File options"):
+        if is_media(Path(doc.source_file)) and st.button(
+            "View transcript",
+            key=f"tr-{doc.doc_id}",
+            icon=":material/subtitles:",
+            width="stretch",
+        ):
+            _show_transcript(doc)
         st.button(
             "Re-ingest",
             key=f"re-{doc.doc_id}",
