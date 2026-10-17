@@ -15,6 +15,51 @@ from pydantic import BaseModel
 from study_bot.models import DocumentMeta
 
 _SCHEMA = """
+CREATE TABLE IF NOT EXISTS notes_cache (
+    key          TEXT PRIMARY KEY,
+    content      TEXT NOT NULL,
+    generated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS quiz_sets (
+    id          TEXT PRIMARY KEY,
+    module      TEXT NOT NULL,
+    week        INTEGER,
+    questions   TEXT NOT NULL,
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quiz_sets_module ON quiz_sets(module);
+
+CREATE TABLE IF NOT EXISTS quiz_attempts (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    quiz_set_id  TEXT NOT NULL REFERENCES quiz_sets(id),
+    question_idx INTEGER NOT NULL,
+    topic        TEXT NOT NULL,
+    verdict      TEXT NOT NULL,
+    attempted_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_attempts_quiz ON quiz_attempts(quiz_set_id);
+
+CREATE TABLE IF NOT EXISTS weak_topics (
+    module        TEXT NOT NULL,
+    topic         TEXT NOT NULL,
+    wrong_count   INTEGER NOT NULL DEFAULT 0,
+    correct_count INTEGER NOT NULL DEFAULT 0,
+    last_seen_at  TEXT NOT NULL,
+    PRIMARY KEY (module, topic)
+);
+
+CREATE TABLE IF NOT EXISTS flashcard_sets (
+    id          TEXT PRIMARY KEY,
+    module      TEXT NOT NULL,
+    week        INTEGER,
+    cards       TEXT NOT NULL,
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_flashcard_sets_module ON flashcard_sets(module);
+"""  # noqa: E501 — appended before existing tables
+
+_SCHEMA = _SCHEMA + """
 CREATE TABLE IF NOT EXISTS documents (
     doc_id       TEXT PRIMARY KEY,
     source_file  TEXT NOT NULL UNIQUE,
@@ -163,3 +208,70 @@ class Registry:
                 (f"-{days - 1} days",),
             ).fetchall()
         return [dict(r) for r in rows]
+
+    # Notes cache (summaries, exam notes)
+
+    def get_notes(self, key: str) -> str | None:
+        """Return cached notes for `key`, or None."""
+        with self._connect() as conn:
+            row = conn.execute("SELECT content FROM notes_cache WHERE key = ?", (key,)).fetchone()
+        return row["content"] if row else None
+
+    def set_notes(self, key: str, content: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO notes_cache (key, content, generated_at) VALUES (?,?,?)",
+                (key, content, _now()),
+            )
+
+    # Quiz sets and attempts
+
+    def save_quiz_set(self, quiz_set_id: str, module: str, week: int | None, questions_json: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO quiz_sets (id, module, week, questions, created_at)"
+                " VALUES (?,?,?,?,?)",
+                (quiz_set_id, module, week, questions_json, _now()),
+            )
+
+    def save_attempt(
+        self, quiz_set_id: str, question_idx: int, module: str, topic: str, verdict: str
+    ) -> None:
+        wrong = 1 if verdict == "incorrect" else 0
+        correct = 1 if verdict == "correct" else 0
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO quiz_attempts (quiz_set_id, question_idx, topic, verdict, attempted_at)"
+                " VALUES (?,?,?,?,?)",
+                (quiz_set_id, question_idx, topic, verdict, _now()),
+            )
+            conn.execute(
+                "INSERT INTO weak_topics (module, topic, wrong_count, correct_count, last_seen_at)"
+                " VALUES (?,?,?,?,?)"
+                " ON CONFLICT(module, topic) DO UPDATE SET"
+                "   wrong_count = wrong_count + excluded.wrong_count,"
+                "   correct_count = correct_count + excluded.correct_count,"
+                "   last_seen_at = excluded.last_seen_at",
+                (module, topic, wrong, correct, _now()),
+            )
+
+    def weak_topics(self, module: str, limit: int = 5) -> list[dict]:
+        """Topics with the most wrong answers for `module`."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT topic, wrong_count, correct_count FROM weak_topics"
+                " WHERE module = ? AND wrong_count > 0"
+                " ORDER BY wrong_count DESC LIMIT ?",
+                (module, limit),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    # Flashcard sets
+
+    def save_flashcard_set(self, set_id: str, module: str, week: int | None, cards_json: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO flashcard_sets (id, module, week, cards, created_at)"
+                " VALUES (?,?,?,?,?)",
+                (set_id, module, week, cards_json, _now()),
+            )

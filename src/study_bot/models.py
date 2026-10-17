@@ -194,3 +194,56 @@ class IngestResult(BaseModel):
     status: str  # "added", "replaced", "skipped", "failed"
     chunks: int = 0
     error: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Phase 3 — study features
+# ---------------------------------------------------------------------------
+
+
+class MCQOption(BaseModel):
+    """One option in a multiple-choice question."""
+
+    text: str
+    correct: bool
+
+
+class QuizQuestion(BaseModel):
+    """A single quiz question (MCQ or short-answer)."""
+
+    question_type: str  # "mcq" or "short_answer"
+    question: str
+    options: list[MCQOption] | None = None  # MCQ only
+    answer: str  # correct answer text
+    hint: str | None = None  # short-answer only
+    topic: str  # 2–4 words, used for weak-topic tracking
+    difficulty: str  # "easy" | "medium" | "hard"
+    source_ref: int | None = None  # 1-based index into the context sources
+
+
+class QuizSchema(BaseModel):
+    """JSON schema for quiz generation — a list of questions."""
+
+    questions: list[QuizQuestion]
+
+
+class GradeResult(BaseModel):
+    """Verdict and feedback for one graded quiz answer."""
+
+    verdict: str  # "correct" | "partial" | "incorrect"
+    feedback: str  # 3–5 sentences: what was right/wrong + correct answer with citation
+
+
+class Flashcard(BaseModel):
+    """One flashcard for active recall."""
+
+    front: str  # term, formula or short question
+    back: str  # definition, answer or explanation
+    topic: str  # 2–4 word concept group
+    source_ref: int | None = None
+
+
+class FlashcardSchema(BaseModel):
+    """JSON schema for flashcard generation."""
+
+    cards: list[Flashcard]

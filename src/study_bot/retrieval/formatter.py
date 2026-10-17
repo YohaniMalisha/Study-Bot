@@ -1,6 +1,6 @@
 """Turns retrieved chunks into numbered, labelled context blocks and source references."""
 
-from study_bot.models import RetrievedChunk, SourceRef, WebSource, WebSourceRef
+from study_bot.models import Chunk, RetrievedChunk, SourceRef, WebSource, WebSourceRef
 
 _SNIPPET_CHARS = 400
 
@@ -63,3 +63,18 @@ def to_web_refs(sources: list[WebSource], cited: set[int]) -> list[WebSourceRef]
     return [
         WebSourceRef(number=n, source=s, cited=n in cited) for n, s in enumerate(sources, start=1)
     ]
+
+
+def format_chunks_context(chunks: list[Chunk]) -> str:
+    """Numbered <sources> block for a list of raw chunks (no retrieval scores)."""
+
+    def _label(c: Chunk) -> str:
+        parts = [c.doc.source_file]
+        loc = c.location.label()
+        if loc:
+            parts.append(loc)
+        scope = c.doc.module + (f", week {c.doc.week}" if c.doc.week is not None else "")
+        return f"{', '.join(parts)} ({scope})"
+
+    blocks = [f"[{n}] {_label(c)}\n{c.text}" for n, c in enumerate(chunks, start=1)]
+    return "<sources>\n" + "\n\n".join(blocks) + "\n</sources>"

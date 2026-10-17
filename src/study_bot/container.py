@@ -12,6 +12,7 @@ from study_bot.retrieval.retriever import Retriever
 from study_bot.services.chats import ChatService
 from study_bot.services.library import LibraryService
 from study_bot.services.qa import QAService
+from study_bot.services.study import StudyService
 from study_bot.store.chats import ChatStore
 from study_bot.store.embeddings import SentenceTransformerEmbedder
 from study_bot.store.registry import Registry
@@ -73,3 +74,7 @@ class Container:
     @cached_property
     def library(self) -> LibraryService:
         return LibraryService(self.settings, self.pipeline, self.registry)
+
+    @cached_property
+    def study(self) -> StudyService:
+        return StudyService(self.store, self.llm, self.registry)

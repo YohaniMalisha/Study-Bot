@@ -65,6 +65,22 @@ class VectorStore:
             return self._collection.count()
         return len(self._collection.get(where={"doc_id": doc_id}, include=[])["ids"])
 
+    def fetch(self, where: dict[str, Any] | None = None, limit: int = 50) -> list[Chunk]:
+        """Return up to `limit` chunks matching a filter, in document/chunk order.
+
+        Uses Chroma's get() (no similarity search), so every matching chunk is eligible.
+        """
+        result = self._collection.get(
+            where=where,
+            limit=limit,
+            include=["documents", "metadatas"],
+        )
+        chunks = [
+            Chunk.from_metadata(i, d, dict(m))
+            for i, d, m in zip(result["ids"], result["documents"], result["metadatas"], strict=True)
+        ]
+        return sorted(chunks, key=lambda c: (c.doc.source_file, c.chunk_index))
+
     def query(
         self, embedding: list[float], k: int, where: dict[str, Any] | None = None
     ) -> list[RetrievedChunk]:
