@@ -83,7 +83,9 @@ class Container:
     @cached_property
     def web(self) -> WebSearcher:
         return WebSearcher.from_settings(
-            self.settings.contact_email, self.settings.semantic_scholar_api_key.get_secret_value()
+            self.settings.contact_email,
+            self.settings.semantic_scholar_api_key.get_secret_value(),
+            paper_limit=self.settings.paper_search_limit,
         )
 
     @cached_property

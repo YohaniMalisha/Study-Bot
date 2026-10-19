@@ -4,13 +4,14 @@ import logging
 import re
 from pathlib import Path
 
+import httpx
 from pydantic import BaseModel
 
 from study_bot.config import Settings
 from study_bot.ingestion.pipeline import IngestionPipeline, slugify
 from study_bot.ingestion.router import is_media, supported_extensions
 from study_bot.ingestion.transcribe import Transcript
-from study_bot.models import IngestResult
+from study_bot.models import IngestResult, WebSource
 from study_bot.store.registry import DocumentRecord, Registry
 
 logger = logging.getLogger(__name__)
@@ -85,6 +86,29 @@ class LibraryService:
         target.write_bytes(data)
         logger.info("Saved upload to %s", target)
         return self.pipeline.ingest_file(target)
+
+    def add_paper(self, module_folder: str, paper: WebSource) -> IngestResult:
+        """Download a paper's open-access PDF and ingest it into the library.
+
+        Raises ValueError when no PDF URL is available (save to reading list instead).
+        """
+        if not paper.pdf_url:
+            raise ValueError(
+                f"No open-access PDF for '{paper.title}'. "
+                "You can save it to your reading list once that feature is ready."
+            )
+        with httpx.Client(timeout=60, follow_redirects=True) as client:
+            resp = client.get(paper.pdf_url)
+            resp.raise_for_status()
+        content_type = resp.headers.get("content-type", "")
+        if "pdf" not in content_type and not paper.pdf_url.endswith(".pdf"):
+            raise ValueError(
+                f"The URL for '{paper.title}' did not return a PDF "
+                f"(content-type: {content_type}). Try opening the link manually."
+            )
+        safe_title = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", paper.title[:80]).strip(" .")
+        filename = safe_title + ".pdf"
+        return self.add_file(module_folder, filename, resp.content)
 
     def reingest(self, doc_id: str) -> IngestResult:
         """Re-process a document from its file, even if unchanged."""

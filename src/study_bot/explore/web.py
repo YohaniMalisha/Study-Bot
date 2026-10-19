@@ -44,9 +44,15 @@ class WebSearcher:
         self.notices: list[str] = []  # setup hints to show the user
 
     @classmethod
-    def from_settings(cls, contact_email: str, semantic_scholar_key: str) -> "WebSearcher":
+    def from_settings(
+        cls, contact_email: str, semantic_scholar_key: str, paper_limit: int = 3
+    ) -> "WebSearcher":
         """Build with a real HTTP client; Wikipedia is skipped without a contact email."""
-        searcher = cls(make_client(contact_email), semantic_scholar_key=semantic_scholar_key)
+        searcher = cls(
+            make_client(contact_email),
+            paper_limit=paper_limit,
+            semantic_scholar_key=semantic_scholar_key,
+        )
         if not contact_email:
             del searcher.sources["wikipedia"]
             searcher.notices.append(
