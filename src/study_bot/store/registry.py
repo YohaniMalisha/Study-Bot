@@ -12,9 +12,28 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from study_bot.models import DocumentMeta
+from study_bot.models import DocumentMeta, ReadingListEntry, ReadingStatus
 
 _SCHEMA = """
+CREATE TABLE IF NOT EXISTS reading_list (
+    entry_id       TEXT PRIMARY KEY,
+    module         TEXT NOT NULL,
+    title          TEXT NOT NULL,
+    authors        TEXT,
+    year           INTEGER,
+    url            TEXT NOT NULL,
+    pdf_url        TEXT,
+    doi            TEXT,
+    arxiv_id       TEXT,
+    abstract       TEXT,
+    provider       TEXT NOT NULL,
+    citation_count INTEGER,
+    status         TEXT NOT NULL DEFAULT 'to_read',
+    notes          TEXT NOT NULL DEFAULT '',
+    added_at       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_reading_list_module ON reading_list(module);
+
 CREATE TABLE IF NOT EXISTS notes_cache (
     key          TEXT PRIMARY KEY,
     content      TEXT NOT NULL,
@@ -275,3 +294,45 @@ class Registry:
                 " VALUES (?,?,?,?,?)",
                 (set_id, module, week, cards_json, _now()),
             )
+
+    # Reading list
+
+    def add_reading_list_entry(self, entry: ReadingListEntry) -> None:
+        """Insert a new reading list entry (idempotent on entry_id)."""
+        data = entry.model_dump(mode="json")
+        cols = ", ".join(data)
+        placeholders = ", ".join(f":{k}" for k in data)
+        with self._connect() as conn:
+            conn.execute(
+                f"INSERT OR IGNORE INTO reading_list ({cols}) VALUES ({placeholders})", data
+            )
+
+    def list_reading_list(self, module: str | None = None) -> list[ReadingListEntry]:
+        """All entries, optionally for one module, ordered by status then added_at."""
+        q = "SELECT * FROM reading_list"
+        params: tuple = ()
+        if module:
+            q += " WHERE module = ?"
+            params = (module,)
+        q += " ORDER BY module, status, added_at DESC"
+        with self._connect() as conn:
+            rows = conn.execute(q, params).fetchall()
+        return [ReadingListEntry.model_validate(dict(r)) for r in rows]
+
+    def update_reading_list_status(self, entry_id: str, status: ReadingStatus) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE reading_list SET status = ? WHERE entry_id = ?",
+                (status.value, entry_id),
+            )
+
+    def update_reading_list_notes(self, entry_id: str, notes: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE reading_list SET notes = ? WHERE entry_id = ?",
+                (notes, entry_id),
+            )
+
+    def remove_reading_list_entry(self, entry_id: str) -> None:
+        with self._connect() as conn:
+            conn.execute("DELETE FROM reading_list WHERE entry_id = ?", (entry_id,))

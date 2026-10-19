@@ -247,3 +247,35 @@ class FlashcardSchema(BaseModel):
     """JSON schema for flashcard generation."""
 
     cards: list[Flashcard]
+
+
+# ---------------------------------------------------------------------------
+# Reading list (Phase 4)
+# ---------------------------------------------------------------------------
+
+
+class ReadingStatus(StrEnum):
+    TO_READ = "to_read"
+    READING = "reading"
+    READ = "read"
+    CITED = "cited"
+
+
+class ReadingListEntry(BaseModel):
+    """A paper saved to the student's reading list (may or may not be ingested)."""
+
+    entry_id: str
+    module: str
+    title: str
+    authors: str | None = None
+    year: int | None = None
+    url: str
+    pdf_url: str | None = None
+    doi: str | None = None
+    arxiv_id: str | None = None
+    abstract: str | None = None
+    provider: str
+    citation_count: int | None = None
+    status: ReadingStatus = ReadingStatus.TO_READ
+    notes: str = ""
+    added_at: str

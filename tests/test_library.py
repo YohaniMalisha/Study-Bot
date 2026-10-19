@@ -1,4 +1,5 @@
 import shutil
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -6,6 +7,7 @@ from streamlit.testing.v1 import AppTest
 
 from study_bot.config import Settings
 from study_bot.container import Container
+from study_bot.models import ReadingListEntry, ReadingStatus
 from study_bot.services.library import LibraryService, safe_filename, safe_folder
 from study_bot.ui import layout
 from tests.conftest import StubEmbedder
@@ -91,6 +93,69 @@ def test_modules_use_existing_folder_names(library: LibraryService, sample_pdf: 
     [module] = library.modules()
     assert module.folder == "Applied Data Programmimg"
     assert module.slug == "applied-data-programmimg"
+
+
+def _make_entry(module: str, title: str, url: str = "https://arxiv.org/abs/1234") -> ReadingListEntry:
+    return ReadingListEntry(
+        entry_id=f"test-{title[:8]}",
+        module=module,
+        title=title,
+        url=url,
+        provider="arXiv",
+        added_at=datetime.now(UTC).isoformat(timespec="seconds"),
+    )
+
+
+def test_reading_list_add_and_list(library: LibraryService) -> None:
+    reg = library.registry
+    entry = _make_entry("ml", "Attention Is All You Need")
+    reg.add_reading_list_entry(entry)
+    results = reg.list_reading_list()
+    assert len(results) == 1
+    assert results[0].title == "Attention Is All You Need"
+    assert results[0].status == ReadingStatus.TO_READ
+
+
+def test_reading_list_update_status(library: LibraryService) -> None:
+    reg = library.registry
+    entry = _make_entry("ml", "BERT")
+    reg.add_reading_list_entry(entry)
+    reg.update_reading_list_status(entry.entry_id, ReadingStatus.READ)
+    [updated] = reg.list_reading_list()
+    assert updated.status == ReadingStatus.READ
+
+
+def test_reading_list_update_notes(library: LibraryService) -> None:
+    reg = library.registry
+    entry = _make_entry("ml", "GPT-3")
+    reg.add_reading_list_entry(entry)
+    reg.update_reading_list_notes(entry.entry_id, "Key paper on few-shot learning.")
+    [updated] = reg.list_reading_list()
+    assert updated.notes == "Key paper on few-shot learning."
+
+
+def test_reading_list_remove(library: LibraryService) -> None:
+    reg = library.registry
+    entry = _make_entry("ml", "Dropout")
+    reg.add_reading_list_entry(entry)
+    reg.remove_reading_list_entry(entry.entry_id)
+    assert reg.list_reading_list() == []
+
+
+def test_reading_list_filter_by_module(library: LibraryService) -> None:
+    reg = library.registry
+    reg.add_reading_list_entry(_make_entry("ml", "Paper A"))
+    reg.add_reading_list_entry(_make_entry("nlp", "Paper B"))
+    assert len(reg.list_reading_list("ml")) == 1
+    assert reg.list_reading_list("ml")[0].title == "Paper A"
+
+
+def test_reading_list_idempotent_add(library: LibraryService) -> None:
+    reg = library.registry
+    entry = _make_entry("ml", "Stable Diffusion")
+    reg.add_reading_list_entry(entry)
+    reg.add_reading_list_entry(entry)  # second insert should be ignored
+    assert len(reg.list_reading_list()) == 1
 
 
 def test_files_page_lists_reingests_and_deletes(

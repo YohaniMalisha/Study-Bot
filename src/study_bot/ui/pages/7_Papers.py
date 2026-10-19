@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import uuid
+
 import streamlit as st
 
-from study_bot.models import WebSource
+from study_bot.models import ReadingListEntry, WebSource
 from study_bot.services.chats import module_title
 from study_bot.ui.layout import get_container, inject_style, sidebar_usage
 
@@ -90,8 +92,8 @@ for i, paper in enumerate(papers):
             with st.expander("Abstract"):
                 st.write(paper.text)
 
-        # Action row
-        link_col, pdf_col, add_col = st.columns([1, 1, 2])
+        # Action row: View | PDF | Add to library | Save to reading list
+        link_col, pdf_col, add_col, rl_col = st.columns([1, 1, 2, 2])
 
         link_col.link_button("🔗 View", paper.url, use_container_width=True)
 
@@ -100,19 +102,20 @@ for i, paper in enumerate(papers):
         else:
             pdf_col.button("📄 PDF", key=f"pdf_{i}", disabled=True, use_container_width=True)
 
-        # "Add to library" — popover with module picker
+        # "Add to library" — download & ingest PDF
         if str(i) in add_results:
             add_col.success(add_results[str(i)], icon="✅")
         else:
             with add_col.popover(
                 "＋ Add to library",
                 use_container_width=True,
-                disabled=not modules,
-                help="Ingest this module to a folder first" if not modules else None,
+                disabled=not modules or not paper.pdf_url,
+                help=(
+                    "No open-access PDF available" if not paper.pdf_url
+                    else ("Add a module on the Files page first" if not modules else None)
+                ),
             ):
-                if not modules:
-                    st.info("No modules yet — add some files on the Files page first.")
-                else:
+                if modules and paper.pdf_url:
                     module_options = [m.folder for m in modules]
                     chosen_module = st.selectbox(
                         "Module",
@@ -120,18 +123,12 @@ for i, paper in enumerate(papers):
                         format_func=lambda f: f"📘 {f}",
                         key=f"mod_{i}",
                     )
-                    if not paper.pdf_url:
-                        st.warning(
-                            "No open-access PDF available. Reading list support is coming soon."
-                        )
-                    confirm = st.button(
+                    if st.button(
                         "Download & ingest PDF",
                         key=f"add_{i}",
                         type="primary",
-                        disabled=not paper.pdf_url,
                         use_container_width=True,
-                    )
-                    if confirm and chosen_module:
+                    ):
                         with st.spinner(f"Downloading '{paper.title[:50]}…'"):
                             try:
                                 result = container.library.add_paper(chosen_module, paper)
@@ -145,3 +142,49 @@ for i, paper in enumerate(papers):
                                 st.rerun()
                             except (ValueError, Exception) as exc:  # noqa: BLE001
                                 st.error(str(exc))
+
+        # "Save to reading list" — metadata-only save
+        rl_results: dict[str, str] = st.session_state.get("paper_rl_results", {})
+        if str(i) in rl_results:
+            rl_col.success(rl_results[str(i)], icon="📌")
+        else:
+            with rl_col.popover(
+                "📌 Reading list",
+                use_container_width=True,
+                disabled=not modules,
+                help="Add a module on the Files page first" if not modules else None,
+            ):
+                if modules:
+                    rl_module_options = [m.folder for m in modules]
+                    rl_module = st.selectbox(
+                        "Module",
+                        rl_module_options,
+                        format_func=lambda f: f"📘 {f}",
+                        key=f"rl_mod_{i}",
+                    )
+                    if st.button(
+                        "Save to reading list",
+                        key=f"rl_{i}",
+                        type="primary",
+                        use_container_width=True,
+                    ):
+                        from datetime import UTC, datetime
+                        entry = ReadingListEntry(
+                            entry_id=str(uuid.uuid4()),
+                            module=rl_module,
+                            title=paper.title,
+                            authors=paper.authors,
+                            year=paper.year,
+                            url=paper.url,
+                            pdf_url=paper.pdf_url,
+                            doi=paper.doi,
+                            arxiv_id=paper.arxiv_id,
+                            abstract=paper.text or None,
+                            provider=paper.provider,
+                            citation_count=paper.citation_count,
+                            added_at=datetime.now(UTC).isoformat(timespec="seconds"),
+                        )
+                        container.registry.add_reading_list_entry(entry)
+                        rl_results[str(i)] = f"Saved to {rl_module}"
+                        st.session_state["paper_rl_results"] = rl_results
+                        st.rerun()
