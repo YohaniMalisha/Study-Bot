@@ -12,7 +12,8 @@ from pathlib import Path
 from study_bot.config import Settings
 from study_bot.ingestion.chunker import chunk_segments
 from study_bot.ingestion.cleaner import clean_segments
-from study_bot.ingestion.router import get_loader, is_media, supported_extensions
+from study_bot.ingestion.image_transcriber import ImageTranscriber
+from study_bot.ingestion.router import get_loader, is_image, is_media, supported_extensions
 from study_bot.ingestion.transcribe import Transcriber
 from study_bot.models import DocType, DocumentMeta, IngestResult
 from study_bot.store.embeddings import Embedder
@@ -104,12 +105,14 @@ class IngestionPipeline:
         store: VectorStore,
         registry: Registry,
         transcriber: Transcriber | None = None,
+        image_transcriber: ImageTranscriber | None = None,
     ) -> None:
         self.settings = settings
         self.embedder = embedder
         self.store = store
         self.registry = registry
         self.transcriber = transcriber
+        self.image_transcriber = image_transcriber
 
     def ingest_path(
         self,
@@ -176,7 +179,7 @@ class IngestionPipeline:
             doc_type=doc_type or infer_doc_type(path),
             file_hash=file_hash,
         )
-        loader = get_loader(path, self.transcriber, file_hash)
+        loader = get_loader(path, self.transcriber, file_hash, self.image_transcriber)
         segments = clean_segments(loader.load(path))
         chunks = chunk_segments(
             segments,
@@ -186,7 +189,12 @@ class IngestionPipeline:
             self.embedder.count_tokens,
         )
         if not chunks:
-            hint = "no speech found" if is_media(path) else "scanned PDF? OCR isn't supported yet"
+            if is_media(path):
+                hint = "no speech found"
+            elif is_image(path):
+                hint = "OCR returned no text"
+            else:
+                hint = "scanned PDF? OCR isn't supported yet"
             raise ValueError(f"No extractable text ({hint})")
 
         embeddings = self.embedder.embed_documents([c.text for c in chunks])

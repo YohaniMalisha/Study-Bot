@@ -4,6 +4,7 @@ from functools import cached_property
 
 from study_bot.config import Settings, get_settings
 from study_bot.explore.web import WebSearcher
+from study_bot.ingestion.image_transcriber import ImageTranscriber
 from study_bot.ingestion.pipeline import IngestionPipeline
 from study_bot.ingestion.transcribe import Transcriber
 from study_bot.llm.base import LLMProvider
@@ -43,9 +44,30 @@ class Container:
         return Transcriber(self.settings.whisper_model, self.settings.transcripts_dir)
 
     @cached_property
+    def image_transcriber(self) -> ImageTranscriber | None:
+        if self.settings.llm_provider != "gemini":
+            return None
+        api_key = self.settings.gemini_api_key.get_secret_value()
+        if not api_key:
+            return None
+        from google import genai
+        client = genai.Client(api_key=api_key)
+        return ImageTranscriber(
+            client,
+            self.settings.model_main,
+            self.settings.transcripts_dir,
+            self.registry.log_usage,
+        )
+
+    @cached_property
     def pipeline(self) -> IngestionPipeline:
         return IngestionPipeline(
-            self.settings, self.embedder, self.store, self.registry, self.transcriber
+            self.settings,
+            self.embedder,
+            self.store,
+            self.registry,
+            self.transcriber,
+            self.image_transcriber,
         )
 
     @cached_property
