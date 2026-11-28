@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 _SUMMARY_LIMIT = 30   # chunks fetched for a per-lecture summary
 _EXAM_LIMIT = 60      # chunks fetched for whole-module exam notes
 _QUIZ_LIMIT = 20      # chunks fetched for quiz generation
-_FLASHCARD_LIMIT = 25 # chunks fetched for flashcard generation
+_FLASHCARD_LIMIT = 15 # chunks fetched for flashcard generation
 
 
 def _notes_key(module: str, week: int | None, kind: str) -> str:
@@ -124,7 +124,7 @@ class StudyService:
             [Message(role="user", content=prompt)],
             QuizSchema,
             task="quiz_generate",
-            fast=True,
+            fast=False,
         )
         questions = result.questions[:n]
         quiz_set_id = str(uuid.uuid4())
@@ -149,7 +149,7 @@ class StudyService:
             [Message(role="user", content=prompt)],
             GradeResult,
             task="quiz_grade",
-            fast=True,
+            fast=False,
         )
 
     def save_attempt(
@@ -191,7 +191,7 @@ class StudyService:
             [Message(role="user", content=prompt)],
             FlashcardSchema,
             task="flashcard_generate",
-            fast=True,
+            fast=False,
         )
         cards = result.cards
         self._registry.set_notes(cache_key, json.dumps([c.model_dump() for c in cards]))

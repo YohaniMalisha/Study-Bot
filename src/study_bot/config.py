@@ -12,7 +12,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    # LLM
+    # LLM — primary (Gemini)
     llm_provider: str = "gemini"
     gemini_api_key: SecretStr = SecretStr("")
     model_main: str = "gemini-3.8-flash"
@@ -20,9 +20,14 @@ class Settings(BaseSettings):
     llm_max_retries: int = Field(default=5, ge=0)
     llm_daily_request_warning: int = 1000
 
+    # LLM — fallback (Groq, free, no credit card — console.groq.com)
+    groq_api_key: SecretStr = SecretStr("")
+    groq_model_main: str = "openai/gpt-oss-120b"
+    groq_model_fast: str = "openai/gpt-oss-20b"
+
     # Local models
     embedding_model: str = "BAAI/bge-small-en-v1.5"
-    whisper_model: str = "small"
+    whisper_model: str = "tiny"
 
     # Retrieval
     data_dir: Path = Path("./data")

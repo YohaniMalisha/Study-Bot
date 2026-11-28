@@ -19,8 +19,7 @@ from study_bot.retrieval.retriever import Retriever, SearchFilters
 
 logger = logging.getLogger(__name__)
 
-NOT_COVERED_NOTICE = "Your materials don't seem to cover this."
-GENERAL_LABEL = "**General knowledge (not from your materials):**"
+NOT_COVERED_NOTICE = "_ℹ️ Not found in your notes — answering from general knowledge._"
 SUGGESTIONS_MARKER = "[[FOLLOW-UPS]]"
 _HISTORY_TURNS = 6  # previous messages sent for follow-up questions
 _FOLLOW_UP_CONTEXT_CHARS = 1500  # how much of the previous answer joins the follow-up search
@@ -122,14 +121,50 @@ class QAService:
         filters: SearchFilters | None = None,
         history: list[Message] | None = None,
         include_web: bool = False,
+        search_notes: bool = True,
     ) -> Answer:
         """Answer `question`. Falls back to a labelled general explanation if nothing relevant."""
         past = (history or [])[-_HISTORY_TURNS:]
         web_query = question
         if len(search_terms(question)) < 2:  # vague follow-up: search the web for the topic
             web_query = f"{last_topic_question(past)} {question}".strip()
+        queries = retrieval_queries(question, past) if search_notes else []
+        return self._answer(
+            question, queries, filters if search_notes else None,
+            past, web_query if include_web else None,
+        )
+
+    def socratic_ask(
+        self,
+        question: str,
+        filters: SearchFilters | None = None,
+        history: list[Message] | None = None,
+    ) -> Answer:
+        """Answer with guiding questions instead of direct answers (Socratic mode)."""
+        past = (history or [])[-_HISTORY_TURNS:]
         queries = retrieval_queries(question, past)
-        return self._answer(question, queries, filters, past, web_query if include_web else None)
+        results = self.retriever.retrieve_many(queries, filters)
+
+        if not results:
+            reply = self.llm.generate(
+                load_prompt("socratic"),
+                [*past, Message(role="user", content=question)],
+                task="socratic",
+            )
+            return Answer(text=reply.text, sources=[], grounded=False, suggestions=[])
+
+        prompt = f"{format_context(results)}\n\nQuestion: {question}"
+        reply = self.llm.generate(
+            load_prompt("socratic"),
+            [*past, Message(role="user", content=prompt)],
+            task="socratic",
+        )
+        return Answer(
+            text=reply.text,
+            sources=to_source_refs(results, set(range(1, len(results) + 1))),
+            grounded=True,
+            suggestions=[],
+        )
 
     def follow_up(
         self,
@@ -165,7 +200,7 @@ class QAService:
                 task="qa_general",
             )
             text, suggestions = split_suggestions(reply.text)
-            text = f"{NOT_COVERED_NOTICE}\n\n{GENERAL_LABEL}\n\n{text}"
+            text = f"{NOT_COVERED_NOTICE}\n\n{text}"
             return Answer(text=text, sources=[], grounded=False, suggestions=suggestions)
 
         blocks = []

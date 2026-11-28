@@ -8,7 +8,7 @@ from study_bot.services.chats import starter_questions
 from study_bot.services.qa import FollowUp, follow_up_request
 from study_bot.ui.layout import (
     current_chat_id,
-    get_container,
+    get_user_container,
     open_chat,
     render_sources,
     render_web_sources,
@@ -25,7 +25,7 @@ FOLLOW_UP_LABELS = {
     FollowUp.QUIZ: "❓ Quiz me on this",
 }
 
-container = get_container()
+container = get_user_container()
 chat_id = current_chat_id()
 
 # --- Sidebar ---
@@ -37,7 +37,8 @@ st.sidebar.button(
     on_click=open_chat,
     args=(None,),
 )
-filters, include_web = sidebar_settings()
+filters, include_web, socratic, search_notes = sidebar_settings()
+
 st.sidebar.divider()
 sidebar_history(chat_id)
 
@@ -86,19 +87,124 @@ def _render_header() -> None:
         )
 
 
+def _render_onboarding() -> None:
+    """First-run setup guide shown when the user has no materials yet."""
+    st.html("""
+    <style>
+    .ob-wrap{max-width:660px;margin:2rem auto 0;padding:0 .5rem}
+    .ob-hero{text-align:center;margin-bottom:2rem}
+    .ob-icon{font-size:2.6rem;margin-bottom:.75rem}
+    .ob-title{
+      font-size:1.8rem;font-weight:800;letter-spacing:-.03em;
+      background:linear-gradient(135deg,#a78bfa 0%,#38bdf8 100%);
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+      margin:0 0 .5rem;
+    }
+    .ob-sub{font-size:.92rem;color:#8b90a8;line-height:1.6;max-width:480px;margin:0 auto}
+    .ob-steps{display:flex;flex-direction:column;gap:.75rem;margin-bottom:1.5rem}
+    .ob-step{
+      display:flex;align-items:flex-start;gap:1rem;
+      background:rgba(22,23,34,.85);
+      border:1px solid rgba(167,139,250,.14);
+      border-radius:14px;padding:1rem 1.2rem;
+    }
+    .ob-step-num{
+      flex-shrink:0;width:32px;height:32px;border-radius:50%;
+      background:linear-gradient(135deg,#7c3aed,#0ea5e9);
+      color:#fff;font-weight:700;font-size:.85rem;
+      display:flex;align-items:center;justify-content:center;
+    }
+    .ob-step-body{flex:1}
+    .ob-step-title{font-weight:700;font-size:.95rem;color:#e2e2ef;margin:0 0 .2rem}
+    .ob-step-desc{font-size:.8rem;color:#8b90a8;margin:0;line-height:1.5}
+    .ob-step-badge{
+      font-size:.68rem;font-weight:600;padding:.15rem .5rem;border-radius:99px;
+      background:rgba(167,139,250,.12);color:#a78bfa;border:1px solid rgba(167,139,250,.2);
+      margin-left:.5rem;vertical-align:middle;
+    }
+    </style>
+    <div class="ob-wrap">
+      <div class="ob-hero">
+        <div class="ob-icon">🎓</div>
+        <p class="ob-title">Welcome to Study Hunter</p>
+        <p class="ob-sub">
+          Your AI study companion — upload your course materials once,
+          then chat, quiz, review flashcards, and track your progress.
+          Works for <b>any subject</b>.
+        </p>
+      </div>
+      <div class="ob-steps">
+        <div class="ob-step">
+          <div class="ob-step-num">1</div>
+          <div class="ob-step-body">
+            <p class="ob-step-title">📁 Upload your materials <span class="ob-step-badge">Start here</span></p>
+            <p class="ob-step-desc">PDFs, lecture slides, Word docs, text files — even MP4 recordings.
+            Click <b>Files</b> in the sidebar and upload anything from your course.</p>
+          </div>
+        </div>
+        <div class="ob-step">
+          <div class="ob-step-num">2</div>
+          <div class="ob-step-body">
+            <p class="ob-step-title">💬 Come back and ask anything</p>
+            <p class="ob-step-desc">Once your files are uploaded, return here and start chatting.
+            Every answer is cited directly from your materials — no hallucinations, no guessing.</p>
+          </div>
+        </div>
+        <div class="ob-step">
+          <div class="ob-step-num">3</div>
+          <div class="ob-step-body">
+            <p class="ob-step-title">🧠 Test yourself</p>
+            <p class="ob-step-desc">Use <b>Quiz</b> to generate MCQ and short-answer questions, and
+            <b>Flashcards</b> with spaced repetition to lock in what you've learned.</p>
+          </div>
+        </div>
+        <div class="ob-step">
+          <div class="ob-step-num">4</div>
+          <div class="ob-step-body">
+            <p class="ob-step-title">📊 Track your progress</p>
+            <p class="ob-step-desc">The <b>Progress</b> page shows your study streak, quiz scores,
+            weak topics, and exam countdown — all in one place.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    """)
+    _, btn_col, _ = st.columns([1, 2, 1])
+    btn_col.page_link("pages/2_Files.py", label="📁 Upload my first file →", use_container_width=True)
+
+
 def _render_welcome() -> None:
     """Empty-chat screen with example questions from the library."""
-    st.markdown("## 👋 What would you like to learn today?")
-    st.caption(
-        "Answers come from your lecture slides, cited like **[1]**. "
-        "With 🌐 web sources on, Wikipedia and papers are added and cited like **[W1]**."
-    )
+    st.html("""
+    <style>
+    .sb-welcome{text-align:center;padding:2rem 1rem 1.2rem}
+    .sb-welcome-icon{
+      font-size:2.2rem;line-height:1;display:inline-flex;align-items:center;
+      justify-content:center;width:56px;height:56px;
+      background:linear-gradient(135deg,rgba(124,58,237,.15),rgba(6,182,212,.12));
+      border:1px solid rgba(124,58,237,.25);border-radius:16px;
+      margin-bottom:.9rem;
+    }
+    .sb-welcome-title{
+      font-size:1.45rem;font-weight:700;letter-spacing:-.02em;
+      background:linear-gradient(135deg,#a78bfa 0%,#38bdf8 100%);
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+      margin:0 0 .35rem;
+    }
+    .sb-welcome-sub{font-size:.86rem;color:#8b90a8;margin:0;line-height:1.55;max-width:460px;margin-inline:auto}
+    </style>
+    <div class="sb-welcome">
+      <div class="sb-welcome-icon">🎓</div>
+      <p class="sb-welcome-title">What do you want to learn today?</p>
+      <p class="sb-welcome-sub">
+        Ask anything — answers are cited directly from your uploaded materials.
+        Enable <b>Web sources</b> in the sidebar to also search Wikipedia and papers.
+      </p>
+    </div>
+    """)
     documents = container.registry.list_documents()
     if not documents:
-        st.info(
-            "No materials yet. Put PDFs in `data\\raw\\<module>\\` and run "
-            "`uv run study-bot ingest data\\raw`, then refresh this page."
-        )
+        _render_onboarding()
         return
     starters = starter_questions(documents)
     for row in (starters[:2], starters[2:4]):
@@ -165,14 +271,17 @@ def _answer(request: dict) -> None:
     history = [Message(role=t.role, content=t.content) for t in turns]
     with st.chat_message("assistant", avatar=BOT_AVATAR):
         where = "your materials and the web" if include_web else "your materials"
+        spinner_text = "Preparing Socratic questions…" if socratic else f"Searching {where}…"
         try:
-            with st.spinner(f"Searching {where}…"):
+            with st.spinner(spinner_text):
                 if request.get("action"):
                     answer = container.qa.follow_up(
                         request["action"], filters, history, include_web
                     )
+                elif socratic:
+                    answer = container.qa.socratic_ask(request["content"], filters, history)
                 else:
-                    answer = container.qa.ask(request["content"], filters, history, include_web)
+                    answer = container.qa.ask(request["content"], filters, history, include_web, search_notes)
         except LLMError as exc:
             rate_limited = isinstance(exc, RateLimitError)
             message = f"⏳ {exc}" if rate_limited else str(exc)
@@ -187,7 +296,7 @@ def _answer(request: dict) -> None:
     st.rerun()  # redraw so the sidebar lists the chat and the answer gets its buttons
 
 
-typed = st.chat_input("Ask anything about your modules…")
+typed = st.chat_input("Ask anything — your modules, general AI topics, or anything else…")
 request = (
     {"display": typed, "content": typed, "action": None}
     if typed

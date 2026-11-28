@@ -1,0 +1,15 @@
+services:
+  studyhunter:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    volumes:
+      - app_data:/app/data
+    env_file:
+      - .env
+    environment:
+      - DATA_DIR=/app/data
+
+volumes:
+  app_data:

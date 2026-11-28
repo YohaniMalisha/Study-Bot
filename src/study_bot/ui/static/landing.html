@@ -1,0 +1,617 @@
+﻿<title>Study Hunter</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap">
+
+<style>
+/* â”€â”€ Deliberate dark design â€” vibrant purple/cyan palette â”€â”€ */
+/* Layout: sticky nav Â· full-width hero with 3D tile grid Â· feature card grid Â· step track Â· CTA band */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg:       #0D0A1E;
+  --bg-card:  #13102A;
+  --bg-sub:   #181436;
+
+  /* Text */
+  --fg:       #F0EEFF;
+  --fg-2:     #9D90C8;
+  --fg-3:     #5E568A;
+
+  /* Accent family */
+  --violet:   #7C3AED;
+  --v-light:  #A78BFA;
+  --cyan:     #06B6D4;
+  --c-light:  #67E8F9;
+  --amber:    #F59E0B;
+  --pink:     #EC4899;
+  --green:    #22C55E;
+
+  /* Borders / shadows */
+  --border:   rgba(167,139,250,.13);
+  --bdr-h:    rgba(167,139,250,.32);
+  --shadow:   0 4px 28px rgba(0,0,0,.45);
+
+  /* Typography */
+  --fd: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --fb: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--fb);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Gutter helper: applies safe-area side padding + 24px minimum */
+.g {
+  padding-left:  max(24px, env(safe-area-inset-left,  0px));
+  padding-right: max(24px, env(safe-area-inset-right, 0px));
+}
+.w { max-width: 1080px; margin-inline: auto; }
+
+/* â”€â”€â”€ NAV â”€â”€â”€ */
+nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 200;
+  background: rgba(13,10,30,.82);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--border);
+  padding-block: .9rem;
+}
+.nav-row {
+  display: flex; align-items: center;
+  justify-content: space-between; gap: 1rem;
+}
+.logo {
+  display: flex; align-items: center; gap: .5rem;
+  font-family: var(--fd); font-size: 1.2rem;
+  font-weight: 800; letter-spacing: -.02em; color: var(--fg);
+  text-decoration: none;
+}
+.logo-mark {
+  width: 30px; height: 30px; border-radius: 9px;
+  background: linear-gradient(135deg, var(--violet), var(--cyan));
+  display: flex; align-items: center; justify-content: center;
+  font-size: .95rem; flex-shrink: 0;
+}
+.nav-cta {
+  background: linear-gradient(135deg, var(--violet), #4F46E5);
+  color: #fff; border: none; cursor: pointer;
+  border-radius: 30px; padding: .5rem 1.25rem;
+  font-family: var(--fb); font-weight: 700; font-size: .875rem;
+  box-shadow: 0 2px 14px rgba(124,58,237,.45);
+  transition: transform .15s, box-shadow .15s;
+}
+.nav-cta:hover { transform: translateY(-1px); box-shadow: 0 5px 20px rgba(124,58,237,.55); }
+
+/* â”€â”€â”€ HERO â”€â”€â”€ */
+.hero {
+  position: relative; overflow: hidden;
+  padding-block: 5.5rem 4.5rem;
+}
+.blobs {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 65% at 12% 55%, rgba(124,58,237,.35) 0%, transparent 62%),
+    radial-gradient(ellipse 50% 40% at 88% 22%, rgba(6,182,212,.22)   0%, transparent 58%),
+    radial-gradient(ellipse 38% 32% at 58% 88%, rgba(245,158,11,.13)  0%, transparent 58%);
+}
+.hero-row {
+  position: relative; z-index: 1;
+  display: grid; grid-template-columns: 1fr 460px;
+  gap: 3rem; align-items: center;
+}
+@media (max-width: 820px) {
+  .hero-row { grid-template-columns: 1fr; }
+  .hero-vis { display: none; }
+}
+.eyebrow {
+  display: inline-flex; align-items: center; gap: .45rem;
+  background: rgba(124,58,237,.17); border: 1px solid rgba(124,58,237,.38);
+  color: var(--v-light); border-radius: 30px;
+  padding: .28rem .88rem; margin-bottom: 1.3rem;
+  font-size: .7rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
+}
+.eyebrow-pulse {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--v-light);
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%,100% { opacity:1; transform:scale(1);   }
+  50%      { opacity:.5; transform:scale(.7); }
+}
+h1 {
+  font-family: var(--fd);
+  font-size: clamp(2.5rem, 5.5vw, 4.1rem);
+  font-weight: 800; line-height: 1.04;
+  letter-spacing: -.038em; text-wrap: balance;
+  margin: 0 0 1.3rem; color: var(--fg);
+}
+.gt {
+  background: linear-gradient(140deg, #A78BFA 0%, #38BDF8 55%, #F0ABFC 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.hero-sub {
+  font-size: 1.05rem; color: var(--fg-2);
+  max-width: 460px; margin: 0 0 2.25rem; line-height: 1.78;
+}
+.btns { display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: 2.5rem; }
+.btn-p {
+  background: linear-gradient(135deg, var(--violet), #4F46E5);
+  color: #fff; border: none; cursor: pointer;
+  border-radius: 30px; padding: .85rem 1.9rem;
+  font-family: var(--fb); font-weight: 700; font-size: 1rem;
+  box-shadow: 0 4px 22px rgba(124,58,237,.44);
+  transition: transform .18s, box-shadow .18s;
+}
+.btn-p:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(124,58,237,.56); }
+.btn-s {
+  background: rgba(124,58,237,.12); color: var(--v-light);
+  border: 1px solid rgba(124,58,237,.32); cursor: pointer;
+  border-radius: 30px; padding: .85rem 1.9rem;
+  font-family: var(--fb); font-weight: 600; font-size: 1rem;
+  transition: background .18s;
+}
+.btn-s:hover { background: rgba(124,58,237,.22); }
+.hero-badges {
+  display: flex; gap: .55rem; flex-wrap: wrap;
+}
+.bdg {
+  display: inline-flex; align-items: center; gap: .4rem;
+  background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.1);
+  border-radius: 30px; padding: .28rem .8rem;
+  font-size: .77rem; font-weight: 600; color: var(--fg-2);
+}
+.bdg-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+/* Hero tile grid */
+.hero-vis { position: relative; height: 420px; }
+.tiles {
+  position: absolute; inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 13px;
+  transform: perspective(680px) rotateY(-14deg) rotateX(7deg);
+}
+.tile {
+  background: rgba(255,255,255,.055);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 18px;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: .35rem; padding: .75rem;
+  animation: bob var(--d,3s) ease-in-out infinite alternate;
+  animation-delay: var(--dl,0s);
+}
+.tile-em  { font-size: 1.8rem; line-height: 1; }
+.tile-lbl {
+  font-size: .58rem; font-weight: 700;
+  color: rgba(255,255,255,.5); text-align: center;
+  letter-spacing: .05em; text-transform: uppercase;
+}
+.t-v  { background: linear-gradient(135deg,rgba(124,58,237,.55),rgba(79,70,229,.3));  border-color: rgba(124,58,237,.5); }
+.t-cy { background: linear-gradient(135deg,rgba(6,182,212,.48),rgba(14,165,233,.28)); border-color: rgba(6,182,212,.48); }
+.t-am { background: linear-gradient(135deg,rgba(245,158,11,.42),rgba(251,191,36,.22)); border-color: rgba(245,158,11,.42); }
+.t-pk { background: linear-gradient(135deg,rgba(236,72,153,.42),rgba(167,139,250,.22)); border-color: rgba(236,72,153,.42); }
+.t-gr { background: linear-gradient(135deg,rgba(34,197,94,.4),rgba(16,185,129,.22));  border-color: rgba(34,197,94,.4); }
+@keyframes bob { from { transform:translateY(0); } to { transform:translateY(-13px); } }
+@media (prefers-reduced-motion: reduce) {
+  .tile { animation: none; }
+  .eyebrow-pulse { animation: none; }
+}
+
+/* â”€â”€â”€ SECTION SHELL â”€â”€â”€ */
+.sec { padding-block: 5rem; }
+.sec-lbl {
+  font-size: .68rem; font-weight: 700;
+  letter-spacing: .13em; text-transform: uppercase;
+  color: var(--cyan); margin-bottom: .5rem;
+}
+.sec-lbl::before { content: 'âœ¦ '; }
+h2 {
+  font-family: var(--fd);
+  font-size: clamp(1.95rem, 3.5vw, 2.8rem);
+  font-weight: 800; letter-spacing: -.03em;
+  text-wrap: balance; margin: 0 0 .7rem;
+}
+.sec-sub {
+  font-size: 1rem; color: var(--fg-2);
+  max-width: 530px; margin: 0 0 3rem; line-height: 1.78;
+}
+
+/* â”€â”€â”€ FEATURE CARDS â”€â”€â”€ */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 1.2rem;
+}
+.card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 20px; padding: 1.7rem;
+  box-shadow: var(--shadow);
+  position: relative; overflow: hidden;
+  transition: transform .2s, border-color .2s, box-shadow .2s;
+}
+/* coloured top strip via inline CSS variable */
+.card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2.5px;
+  background: var(--ct, linear-gradient(90deg, var(--violet), var(--cyan)));
+  border-radius: 20px 20px 0 0;
+}
+.card:hover {
+  transform: translateY(-4px);
+  border-color: var(--bdr-h);
+  box-shadow: 0 18px 52px rgba(0,0,0,.55), 0 0 0 1px var(--bdr-h);
+}
+.card-ico {
+  width: 50px; height: 50px; border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem; margin-bottom: 1.1rem;
+}
+.card h3 {
+  font-family: var(--fd); font-size: 1.07rem;
+  font-weight: 700; letter-spacing: -.015em; margin: 0 0 .4rem;
+}
+.card p { font-size: .9rem; color: var(--fg-2); margin: 0; line-height: 1.65; }
+.chip {
+  display: inline-block; font-size: .62rem; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase;
+  padding: .2rem .6rem; border-radius: 20px; margin-top: .85rem;
+}
+
+/* â”€â”€â”€ HOW IT WORKS â”€â”€â”€ */
+.steps-wrap {
+  background: var(--bg-sub);
+  border-top:    1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 2rem; position: relative;
+}
+.steps::before {
+  content: '';
+  position: absolute; top: 22px;
+  left: calc(16.5% + 22px); right: calc(16.5% + 22px);
+  height: 2px;
+  background: linear-gradient(90deg, var(--violet), var(--cyan));
+  opacity: .28; pointer-events: none;
+}
+@media (max-width: 700px) { .steps::before { display: none; } }
+.step-n {
+  width: 44px; height: 44px; border-radius: 14px;
+  background: linear-gradient(135deg, var(--violet), #4F46E5);
+  color: #fff; font-family: var(--fd); font-size: 1.1rem; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 1.1rem;
+  box-shadow: 0 4px 18px rgba(124,58,237,.42);
+  flex-shrink: 0;
+}
+.step h3 {
+  font-family: var(--fd); font-size: 1.1rem;
+  font-weight: 700; letter-spacing: -.015em; margin: 0 0 .4rem;
+}
+.step p { font-size: .9rem; color: var(--fg-2); margin: 0; line-height: 1.7; }
+
+/* â”€â”€â”€ HIGHLIGHTS ROW â”€â”€â”€ */
+.highlights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem; margin-top: 4rem;
+}
+.hl {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 16px; padding: 1.4rem;
+  display: flex; align-items: flex-start; gap: 1rem;
+}
+.hl-ico {
+  width: 42px; height: 42px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.3rem; flex-shrink: 0;
+}
+.hl h4 { font-family: var(--fd); font-size: 1rem; font-weight: 700; margin: 0 0 .25rem; }
+.hl p  { font-size: .86rem; color: var(--fg-2); margin: 0; line-height: 1.6; }
+
+/* â”€â”€â”€ TECH STRIP â”€â”€â”€ */
+.tech-strip {
+  background: var(--bg-sub);
+  border-top: 1px solid var(--border);
+  padding-block: 2.25rem;
+}
+.chips-row {
+  display: flex; flex-wrap: wrap; gap: .65rem;
+  align-items: center; justify-content: center;
+}
+.powered-lbl {
+  font-size: .7rem; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--fg-3);
+  flex-basis: 100%; text-align: center; margin-bottom: .4rem;
+}
+.tch {
+  display: flex; align-items: center; gap: .45rem;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 30px; padding: .42rem 1rem;
+  font-size: .82rem; font-weight: 600; color: var(--fg-2);
+}
+.tch-d { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+/* â”€â”€â”€ CTA BAND â”€â”€â”€ */
+.cta-band {
+  position: relative; overflow: hidden; text-align: center;
+  padding-block: 6rem;
+  background: var(--bg);
+}
+.cta-band::before {
+  content: '';
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 78% 58% at 50% 50%, rgba(124,58,237,.24) 0%, transparent 68%);
+}
+.cta-band h2 { position: relative; }
+.cta-band .cta-sub {
+  color: var(--fg-2); font-size: 1.05rem;
+  margin: 0 0 2.5rem; position: relative;
+}
+.cta-btns {
+  display: flex; gap: .75rem; justify-content: center;
+  flex-wrap: wrap; position: relative;
+}
+.localhost-note {
+  margin-top: 1.5rem; position: relative;
+  font-size: .83rem; color: var(--fg-3);
+}
+code {
+  background: rgba(255,255,255,.08);
+  padding: .15rem .45rem; border-radius: 6px; font-size: .8rem;
+}
+
+/* â”€â”€â”€ FOOTER â”€â”€â”€ */
+footer {
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  padding-block: 1.75rem;
+}
+.foot-row {
+  display: flex; align-items: center;
+  justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+}
+.foot-note { font-size: .8rem; color: var(--fg-3); }
+.foot-credit {
+  font-size: .78rem; color: var(--fg-3);
+  display: flex; align-items: center; gap: .4rem;
+}
+.foot-credit span { color: var(--v-light); font-weight: 700; }
+</style>
+
+<!-- â•â•â• NAV â•â•â• -->
+<nav class="g">
+  <div class="w nav-row">
+    <div class="logo">
+      <div class="logo-mark">ðŸŽ“</div>
+      Study Hunter
+    </div>
+    <button class="nav-cta" onclick="document.getElementById('cta').scrollIntoView({behavior:'smooth'})">
+      Launch App â†’
+    </button>
+  </div>
+</nav>
+
+<!-- â•â•â• HERO â•â•â• -->
+<section class="hero g">
+  <div class="blobs" aria-hidden="true"></div>
+  <div class="w hero-row">
+
+    <!-- Left: copy -->
+    <div>
+      <div class="eyebrow">
+        <span class="eyebrow-pulse" aria-hidden="true"></span>
+        Your AI study companion
+      </div>
+
+      <h1>Study smarter,<br><span class="gt">not harder</span></h1>
+
+      <p class="hero-sub">
+        An AI-powered companion that reads your lecture slides, answers questions with citations, quizzes you, summarises notes, and critiques your essays â€” all running locally on your machine.
+      </p>
+
+      <div class="btns">
+        <button class="btn-p" onclick="document.getElementById('features').scrollIntoView({behavior:'smooth'})">
+          Explore features
+        </button>
+        <button class="btn-s" onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})">
+          How it works
+        </button>
+      </div>
+
+      <div class="hero-badges">
+        <span class="bdg"><span class="bdg-dot" style="background:#22C55E"></span>Free (Groq)</span>
+        <span class="bdg"><span class="bdg-dot" style="background:#7C3AED"></span>Runs locally</span>
+        <span class="bdg"><span class="bdg-dot" style="background:#06B6D4"></span>RAG-powered</span>
+        <span class="bdg"><span class="bdg-dot" style="background:#F59E0B"></span>Cited answers</span>
+      </div>
+    </div>
+
+    <!-- Right: 3Ã—3 animated tile grid -->
+    <div class="hero-vis" aria-hidden="true">
+      <div class="tiles">
+        <div class="tile t-v"  style="--d:3.1s;--dl:0s">   <div class="tile-em">ðŸ’¬</div><div class="tile-lbl">Smart Chat</div>   </div>
+        <div class="tile t-cy" style="--d:2.8s;--dl:.35s"> <div class="tile-em">â“</div><div class="tile-lbl">Auto Quiz</div>    </div>
+        <div class="tile t-am" style="--d:3.5s;--dl:.2s">  <div class="tile-em">ðŸƒ</div><div class="tile-lbl">Flashcards</div>   </div>
+        <div class="tile t-pk" style="--d:2.7s;--dl:.55s"> <div class="tile-em">ðŸ“</div><div class="tile-lbl">Summarise</div>    </div>
+        <div class="tile t-v"  style="--d:3.3s;--dl:.1s">  <div class="tile-em">ðŸŽ“</div><div class="tile-lbl">Study Hunter</div>    </div>
+        <div class="tile t-gr" style="--d:2.9s;--dl:.45s"> <div class="tile-em">âœï¸</div><div class="tile-lbl">Critique</div>     </div>
+        <div class="tile t-cy" style="--d:3.4s;--dl:.3s">  <div class="tile-em">ðŸ“„</div><div class="tile-lbl">Papers</div>       </div>
+        <div class="tile t-am" style="--d:2.6s;--dl:.65s"> <div class="tile-em">ðŸ”–</div><div class="tile-lbl">Reading List</div> </div>
+        <div class="tile t-pk" style="--d:3.2s;--dl:.8s">  <div class="tile-em">ðŸ“</div><div class="tile-lbl">My Files</div>     </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- â•â•â• FEATURES â•â•â• -->
+<section class="sec g" id="features">
+  <div class="w">
+    <div class="sec-lbl">Features</div>
+    <h2>Eight tools, one study app</h2>
+    <p class="sec-sub">Upload your materials once â€” lecture slides, PDFs, recordings â€” and use them across every study mode.</p>
+
+    <div class="cards">
+
+      <div class="card" style="--ct:linear-gradient(90deg,#7C3AED,#4F46E5)">
+        <div class="card-ico" style="background:rgba(124,58,237,.18)">ðŸ’¬</div>
+        <h3>Smart Chat</h3>
+        <p>Ask anything from your lecture slides and notes. Every answer is grounded in your materials and numbered by source â€” no hallucinations, no guesswork.</p>
+        <span class="chip" style="background:rgba(124,58,237,.2);color:#a78bfa">RAG-powered</span>
+      </div>
+
+      <div class="card" style="--ct:linear-gradient(90deg,#F59E0B,#FB923C)">
+        <div class="card-ico" style="background:rgba(245,158,11,.18)">â“</div>
+        <h3>Auto Quiz</h3>
+        <p>Generate multiple-choice and free-response questions on any topic in your notes. Instant explanations keep the learning going after each answer.</p>
+        <span class="chip" style="background:rgba(245,158,11,.2);color:#fbbf24">Exam prep</span>
+      </div>
+
+      <div class="card" style="--ct:linear-gradient(90deg,#EC4899,#A78BFA)">
+        <div class="card-ico" style="background:rgba(236,72,153,.18)">ðŸƒ</div>
+        <h3>Flashcards</h3>
+        <p>AI-generated term/definition pairs built straight from your uploaded slides. Flip through them to reinforce key concepts before exams.</p>
+        <span class="chip" style="background:rgba(236,72,153,.2);color:#f9a8d4">Active recall</span>
+      </div>
+
+      <div class="card" style="--ct:linear-gradient(90deg,#06B6D4,#0EA5E9)">
+        <div class="card-ico" style="background:rgba(6,182,212,.18)">ðŸ“</div>
+        <h3>Summarise</h3>
+        <p>Turn any module's lectures and PDFs into a concise, structured summary. Catch up on missed sessions or refresh your memory the night before.</p>
+        <span class="chip" style="background:rgba(6,182,212,.2);color:#67e8f9">Concise notes</span>
+      </div>
+
+      <div class="card" style="--ct:linear-gradient(90deg,#22C55E,#10B981)">
+        <div class="card-ico" style="background:rgba(34,197,94,.18)">âœï¸</div>
+        <h3>Essay Critique</h3>
+        <p>Paste a draft and receive structured feedback on argument quality, evidence use, clarity, and academic style â€” before the submission deadline.</p>
+        <span class="chip" style="background:rgba(34,197,94,.2);color:#86efac">Writing feedback</span>
+      </div>
+
+      <div class="card" style="--ct:linear-gradient(90deg,#F59E0B,#EC4899)">
+        <div class="card-ico" style="background:rgba(236,72,153,.15)">ðŸ“„</div>
+        <h3>Paper Finder</h3>
+        <p>Search arXiv and Semantic Scholar from inside the app. Save papers to your reading list or import their PDFs directly into your notes library.</p>
+        <span class="chip" style="background:rgba(245,158,11,.2);color:#fde68a">arXiv Â· Semantic Scholar</span>
+      </div>
+
+    </div>
+
+    <!-- Highlight row -->
+    <div class="highlights">
+      <div class="hl">
+        <div class="hl-ico" style="background:rgba(34,197,94,.15)">ðŸ”’</div>
+        <div>
+          <h4>Fully private</h4>
+          <p>Everything runs on your machine. Your notes, chats, and files never leave your device.</p>
+        </div>
+      </div>
+      <div class="hl">
+        <div class="hl-ico" style="background:rgba(245,158,11,.15)">ðŸ†“</div>
+        <div>
+          <h4>Free to use</h4>
+          <p>Powered by Groq's free tier â€” no credit card, no subscription. Gemini falls back automatically.</p>
+        </div>
+      </div>
+      <div class="hl">
+        <div class="hl-ico" style="background:rgba(124,58,237,.15)">ðŸŒ</div>
+        <div>
+          <h4>Web-augmented</h4>
+          <p>Toggle web sources to pull in Wikipedia and academic papers alongside your own notes.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- â•â•â• HOW IT WORKS â•â•â• -->
+<section class="steps-wrap sec g" id="how">
+  <div class="w">
+    <div class="sec-lbl">How it works</div>
+    <h2>From files to mastery in three steps</h2>
+    <p class="sec-sub">No cloud sync, no account setup. Open the app, add your notes, and start studying.</p>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-n">1</div>
+        <h3>Upload your materials</h3>
+        <p>Drop in lecture slides, PDFs, and recordings. The app indexes them once using local sentence embeddings â€” fast, offline, and yours alone.</p>
+      </div>
+      <div class="step">
+        <div class="step-n">2</div>
+        <h3>Ask anything</h3>
+        <p>Chat with your notes, search the web, or turn on Socratic mode to have the AI guide you with questions instead of giving the answer straight away.</p>
+      </div>
+      <div class="step">
+        <div class="step-n">3</div>
+        <h3>Test and reinforce</h3>
+        <p>Quiz yourself, flip flashcards, and request an essay critique. Every feature draws from the same indexed materials so nothing is out of context.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- â•â•â• TECH STRIP â•â•â• -->
+<div class="tech-strip g">
+  <div class="w chips-row">
+    <span class="powered-lbl">Powered by</span>
+    <span class="tch"><span class="tch-d" style="background:#22C55E"></span>Groq (free tier)</span>
+    <span class="tch"><span class="tch-d" style="background:#4285F4"></span>Google Gemini</span>
+    <span class="tch"><span class="tch-d" style="background:#A78BFA"></span>Sentence Transformers</span>
+    <span class="tch"><span class="tch-d" style="background:#06B6D4"></span>ChromaDB</span>
+    <span class="tch"><span class="tch-d" style="background:#F59E0B"></span>arXiv + Semantic Scholar</span>
+    <span class="tch"><span class="tch-d" style="background:#EC4899"></span>Streamlit</span>
+    <span class="tch"><span class="tch-d" style="background:#F0ABFC"></span>Python</span>
+  </div>
+</div>
+
+<!-- â•â•â• CTA â•â•â• -->
+<section class="cta-band g" id="cta">
+  <div class="w">
+    <h2>Ready to <span class="gt">study smarter?</span></h2>
+    <p class="cta-sub">Launch the app and add your first lecture slides to get started.</p>
+    <div class="cta-btns">
+      <button class="btn-p" style="font-size:1.05rem;padding:.95rem 2.2rem"
+        onclick="alert('Open your terminal and run: .\\run.ps1  then visit localhost:8501')">
+        Open Study Hunter â†—
+      </button>
+      <button class="btn-s" onclick="document.getElementById('features').scrollIntoView({behavior:'smooth'})">
+        Browse features
+      </button>
+    </div>
+    <p class="localhost-note">
+      Runs at <code>localhost:8501</code> Â· Start with <code>.\run.ps1</code> Â· No data leaves your machine
+    </p>
+  </div>
+</section>
+
+<!-- â•â•â• FOOTER â•â•â• -->
+<footer class="g">
+  <div class="w foot-row">
+    <span class="foot-note">
+      Study Hunter · AI-powered study companion for every student
+    </span>
+    <span class="foot-credit">
+      Built with <span>â™¦ Claude Code</span>
+    </span>
+  </div>
+</footer>
+
+

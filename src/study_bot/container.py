@@ -1,6 +1,9 @@
 """Composition root: builds the shared objects once from settings (used by CLI and UI)."""
 
 from functools import cached_property
+from pathlib import Path
+
+from pydantic import SecretStr
 
 from study_bot.config import Settings, get_settings
 from study_bot.explore.web import WebSearcher
@@ -24,8 +27,23 @@ from study_bot.store.vector_store import VectorStore
 class Container:
     """Lazily constructed application components. Heavy objects load only when first used."""
 
-    def __init__(self, settings: Settings | None = None) -> None:
-        self.settings = settings or get_settings()
+    def __init__(
+        self,
+        user_id: str = "",
+        groq_api_key: str = "",
+        settings: Settings | None = None,
+    ) -> None:
+        base = settings or get_settings()
+        if user_id:
+            # Per-user data directory isolates all storage for this user.
+            user_dir: Path = base.data_dir / "users" / user_id
+            user_dir.mkdir(parents=True, exist_ok=True)
+            self.settings = base.model_copy(update={
+                "data_dir": user_dir,
+                "groq_api_key": SecretStr(groq_api_key) if groq_api_key else base.groq_api_key,
+            })
+        else:
+            self.settings = base
 
     @cached_property
     def registry(self) -> Registry:

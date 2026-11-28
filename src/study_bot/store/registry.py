@@ -4,10 +4,11 @@ Tables for quizzes, flashcards, notes cache and the reading list are added in la
 A new connection is opened per operation so the registry is safe to use from Streamlit threads.
 """
 
+import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -76,6 +77,30 @@ CREATE TABLE IF NOT EXISTS flashcard_sets (
     created_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_flashcard_sets_module ON flashcard_sets(module);
+
+CREATE TABLE IF NOT EXISTS flashcard_reviews (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    set_id        TEXT NOT NULL,
+    card_index    INTEGER NOT NULL,
+    module        TEXT NOT NULL,
+    ease_factor   REAL NOT NULL DEFAULT 2.5,
+    interval_days INTEGER NOT NULL DEFAULT 1,
+    repetitions   INTEGER NOT NULL DEFAULT 0,
+    due_date      TEXT NOT NULL,
+    last_reviewed TEXT,
+    UNIQUE(set_id, card_index)
+);
+CREATE INDEX IF NOT EXISTS idx_fc_reviews_due ON flashcard_reviews(due_date, module);
+
+CREATE TABLE IF NOT EXISTS exams (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    TEXT NOT NULL DEFAULT '',
+    module     TEXT NOT NULL,
+    label      TEXT NOT NULL,
+    exam_date  TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_exams_user ON exams(user_id, exam_date);
 """  # noqa: E501 — appended before existing tables
 
 _SCHEMA = _SCHEMA + """
@@ -274,6 +299,48 @@ class Registry:
                 (module, topic, wrong, correct, _now()),
             )
 
+    def list_quiz_history(self, module: str | None = None, limit: int = 20) -> list[dict]:
+        """Return past quiz sets (newest first) with per-verdict attempt counts."""
+        with self._connect() as conn:
+            if module:
+                sets = conn.execute(
+                    "SELECT id, module, week, created_at, questions FROM quiz_sets"
+                    " WHERE module = ? ORDER BY created_at DESC LIMIT ?",
+                    (module, limit),
+                ).fetchall()
+            else:
+                sets = conn.execute(
+                    "SELECT id, module, week, created_at, questions FROM quiz_sets"
+                    " ORDER BY created_at DESC LIMIT ?",
+                    (limit,),
+                ).fetchall()
+
+            results = []
+            for s in sets:
+                row = dict(s)
+                counts = conn.execute(
+                    "SELECT verdict, COUNT(*) as n FROM quiz_attempts"
+                    " WHERE quiz_set_id = ? GROUP BY verdict",
+                    (row["id"],),
+                ).fetchall()
+                tally = {r["verdict"]: r["n"] for r in counts}
+                row["correct"]   = tally.get("correct", 0)
+                row["partial"]   = tally.get("partial", 0)
+                row["incorrect"] = tally.get("incorrect", 0)
+                row["total"]     = sum(tally.values())
+                results.append(row)
+        return results
+
+    def get_quiz_attempts(self, quiz_set_id: str) -> list[dict]:
+        """Return all graded attempts for a single quiz set."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT question_idx, topic, verdict FROM quiz_attempts"
+                " WHERE quiz_set_id = ? ORDER BY question_idx",
+                (quiz_set_id,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
     def weak_topics(self, module: str, limit: int = 5) -> list[dict]:
         """Topics with the most wrong answers for `module`."""
         with self._connect() as conn:
@@ -294,6 +361,224 @@ class Registry:
                 " VALUES (?,?,?,?,?)",
                 (set_id, module, week, cards_json, _now()),
             )
+
+    # Flashcard spaced repetition (SM-2)
+
+    def get_flashcard_set(self, set_id: str) -> dict | None:
+        """Return a flashcard set row, or None."""
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM flashcard_sets WHERE id = ?", (set_id,)).fetchone()
+        return dict(row) if row else None
+
+    def list_flashcard_sets(self, module: str) -> list[dict]:
+        """All flashcard sets for a module, newest first."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM flashcard_sets WHERE module = ? ORDER BY created_at DESC",
+                (module,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    @staticmethod
+    def _sm2(quality: int, ease: float, interval: int, reps: int) -> tuple[float, int, int]:
+        """SuperMemo-2: quality 0=Again,2=Hard,4=Good,5=Easy → (ease, interval_days, reps)."""
+        if quality < 3:
+            return ease, 1, 0
+        new_ease = max(1.3, ease + 0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02))
+        if reps == 0:
+            new_interval = 1
+        elif reps == 1:
+            new_interval = 6
+        else:
+            new_interval = max(1, round(interval * ease))
+        return new_ease, new_interval, reps + 1
+
+    def init_card_reviews(self, set_id: str, module: str, card_count: int) -> None:
+        """Insert review rows for all cards in a set (due today) if they don't exist yet."""
+        today = date.today().isoformat()
+        with self._connect() as conn:
+            conn.executemany(
+                "INSERT OR IGNORE INTO flashcard_reviews"
+                " (set_id, card_index, module, ease_factor, interval_days, repetitions, due_date)"
+                " VALUES (?,?,?,2.5,1,0,?)",
+                [(set_id, i, module, today) for i in range(card_count)],
+            )
+
+    def record_review(self, set_id: str, card_index: int, quality: int) -> None:
+        """Apply SM-2 to a card and update its next due date."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT ease_factor, interval_days, repetitions FROM flashcard_reviews"
+                " WHERE set_id = ? AND card_index = ?",
+                (set_id, card_index),
+            ).fetchone()
+        if not row:
+            return
+        ease, interval, reps = self._sm2(quality, row["ease_factor"], row["interval_days"], row["repetitions"])
+        due = (date.today() + timedelta(days=interval)).isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE flashcard_reviews SET ease_factor=?, interval_days=?, repetitions=?,"
+                " due_date=?, last_reviewed=? WHERE set_id=? AND card_index=?",
+                (ease, interval, reps, due, _now(), set_id, card_index),
+            )
+
+    def due_reviews(self, module: str | None = None) -> list[dict]:
+        """Cards due today or overdue, sorted by due_date then set_id."""
+        today = date.today().isoformat()
+        with self._connect() as conn:
+            if module:
+                rows = conn.execute(
+                    "SELECT set_id, card_index, module, due_date, interval_days, repetitions"
+                    " FROM flashcard_reviews WHERE due_date <= ? AND module = ?"
+                    " ORDER BY due_date, set_id, card_index",
+                    (today, module),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT set_id, card_index, module, due_date, interval_days, repetitions"
+                    " FROM flashcard_reviews WHERE due_date <= ?"
+                    " ORDER BY due_date, set_id, card_index",
+                    (today,),
+                ).fetchall()
+        return [dict(r) for r in rows]
+
+    def due_count(self, module: str | None = None) -> int:
+        """Number of cards due today or overdue."""
+        today = date.today().isoformat()
+        with self._connect() as conn:
+            if module:
+                row = conn.execute(
+                    "SELECT COUNT(*) as n FROM flashcard_reviews WHERE due_date <= ? AND module = ?",
+                    (today, module),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    "SELECT COUNT(*) as n FROM flashcard_reviews WHERE due_date <= ?",
+                    (today,),
+                ).fetchone()
+        return row["n"]
+
+    def review_history(self, module: str | None = None, days: int = 30) -> list[dict]:
+        """Cards reviewed per day for the last `days` days."""
+        cutoff = (date.today() - timedelta(days=days)).isoformat()
+        with self._connect() as conn:
+            q = (
+                "SELECT date(last_reviewed, 'localtime') AS day, COUNT(*) AS reviewed"
+                " FROM flashcard_reviews WHERE last_reviewed IS NOT NULL AND last_reviewed >= ?"
+            )
+            params: tuple = (cutoff,)
+            if module:
+                q += " AND module = ?"
+                params += (module,)
+            q += " GROUP BY day ORDER BY day"
+            rows = conn.execute(q, params).fetchall()
+        return [dict(r) for r in rows]
+
+    def quiz_score_chart(self, module: str | None = None, limit: int = 40) -> list[dict]:
+        """Per-quiz score percentages for charting, oldest first."""
+        with self._connect() as conn:
+            q_base = "SELECT id, module, created_at FROM quiz_sets"
+            params: tuple = ()
+            if module:
+                q_base += " WHERE module = ?"
+                params = (module,)
+            q_base += " ORDER BY created_at DESC LIMIT ?"
+            params += (limit,)
+            sets = conn.execute(q_base, params).fetchall()
+
+            results = []
+            for s in reversed(sets):
+                row = conn.execute(
+                    "SELECT"
+                    "  COALESCE(SUM(verdict='correct'),0) AS correct,"
+                    "  COALESCE(SUM(verdict='partial'),0) AS partial,"
+                    "  COUNT(*) AS total"
+                    " FROM quiz_attempts WHERE quiz_set_id = ?",
+                    (s["id"],),
+                ).fetchone()
+                total = row["total"] or 0
+                if total == 0:
+                    continue
+                score = row["correct"] + 0.5 * row["partial"]
+                results.append({
+                    "day": s["created_at"][:10],
+                    "pct": round(score / total * 100),
+                    "score": score,
+                    "total": total,
+                    "module": s["module"],
+                })
+        return results
+
+    def study_streak(self, module: str | None = None) -> int:
+        """Consecutive days (ending today) with any quiz attempt or flashcard review."""
+        with self._connect() as conn:
+            q_quiz = (
+                "SELECT DISTINCT date(attempted_at, 'localtime') AS day FROM quiz_attempts"
+                + (" JOIN quiz_sets ON quiz_sets.id = quiz_set_id WHERE quiz_sets.module = ?" if module else "")
+            )
+            q_fc = (
+                "SELECT DISTINCT date(last_reviewed, 'localtime') AS day FROM flashcard_reviews"
+                " WHERE last_reviewed IS NOT NULL"
+                + (" AND module = ?" if module else "")
+            )
+            params = (module,) if module else ()
+            days_quiz = {r["day"] for r in conn.execute(q_quiz, params).fetchall()}
+            days_fc   = {r["day"] for r in conn.execute(q_fc, params).fetchall()}
+        active_days = days_quiz | days_fc
+        streak = 0
+        check = date.today()
+        while check.isoformat() in active_days:
+            streak += 1
+            check -= timedelta(days=1)
+        return streak
+
+    def has_activity_today(self, module: str | None = None) -> bool:
+        """True if there is any quiz attempt or flashcard review recorded for today."""
+        today = date.today().isoformat()
+        with self._connect() as conn:
+            q_quiz = (
+                "SELECT 1 FROM quiz_attempts"
+                + (
+                    " JOIN quiz_sets ON quiz_sets.id = quiz_set_id"
+                    " WHERE quiz_sets.module = ? AND date(attempted_at, 'localtime') = ?"
+                    if module
+                    else " WHERE date(attempted_at, 'localtime') = ?"
+                )
+                + " LIMIT 1"
+            )
+            q_fc = (
+                "SELECT 1 FROM flashcard_reviews WHERE last_reviewed IS NOT NULL"
+                + (" AND module = ? AND date(last_reviewed, 'localtime') = ?" if module else
+                   " AND date(last_reviewed, 'localtime') = ?")
+                + " LIMIT 1"
+            )
+            params = (module, today) if module else (today,)
+            has_quiz = conn.execute(q_quiz, params).fetchone() is not None
+            has_fc   = conn.execute(q_fc, params).fetchone() is not None
+        return has_quiz or has_fc
+
+    # Exam countdown
+
+    def save_exam(self, user_id: str, module: str, label: str, exam_date: str) -> int:
+        with self._connect() as conn:
+            cur = conn.execute(
+                "INSERT INTO exams (user_id, module, label, exam_date, created_at) VALUES (?,?,?,?,?)",
+                (user_id, module, label, exam_date, _now()),
+            )
+        return cur.lastrowid  # type: ignore[return-value]
+
+    def list_exams(self, user_id: str) -> list[dict]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM exams WHERE user_id = ? ORDER BY exam_date",
+                (user_id,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def delete_exam(self, exam_id: int) -> None:
+        with self._connect() as conn:
+            conn.execute("DELETE FROM exams WHERE id = ?", (exam_id,))
 
     # Reading list
 

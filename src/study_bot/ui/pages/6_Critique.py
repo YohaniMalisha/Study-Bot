@@ -5,12 +5,12 @@ import streamlit as st
 from study_bot.llm.base import LLMError, RateLimitError
 from study_bot.retrieval.retriever import SearchFilters
 from study_bot.services.chats import module_title
-from study_bot.ui.layout import ALL_MODULES, get_container, inject_style, render_sources, sidebar_usage
+from study_bot.ui.layout import ALL_MODULES, get_user_container, inject_style, page_header, render_sources, sidebar_usage
 
-st.set_page_config(page_title="Critique — Study Bot", page_icon="🔍", layout="wide")
+st.set_page_config(page_title="Critique — Study Hunter", page_icon="🔍", layout="wide")
 inject_style()
 
-container = get_container()
+container = get_user_container()
 
 # --- Sidebar ---
 modules = container.registry.list_modules()
@@ -28,12 +28,23 @@ filters = SearchFilters(module=None if module == ALL_MODULES else module)
 sidebar_usage()
 
 # --- Main ---
-st.title("🔍 Draft Critique")
+page_header(
+    "🔍",
+    "Draft Critique",
+    "Paste your essay or report draft for structured feedback grounded in your course materials.",
+)
 st.caption(
-    "Paste your draft below. Study Bot will retrieve the most relevant passages from your "
+    "Paste your draft below. Study Hunter will retrieve the most relevant passages from your "
     "materials and give structured feedback — gaps, unsupported claims, missing concepts and "
     "sources to check. **It will not rewrite your work.**"
 )
+
+if not modules:
+    st.warning(
+        "⚠️ No materials uploaded yet — upload lecture slides or notes on the **Files** page "
+        "first. Critique works best when it can compare your draft against your course content.",
+        icon="📁",
+    )
 
 # ── Input ─────────────────────────────────────────────────────────────────────
 input_tab, upload_tab = st.tabs(["✏️ Paste draft", "📄 Upload file"])

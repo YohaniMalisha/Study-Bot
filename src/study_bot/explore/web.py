@@ -56,12 +56,11 @@ class WebSearcher:
         if not contact_email:
             del searcher.sources["wikipedia"]
             searcher.notices.append(
-                "Wikipedia is off: it requires a contact email. Set CONTACT_EMAIL in .env."
+                "Wikipedia search is currently unavailable on this install."
             )
         if not semantic_scholar_key:
             searcher.notices.append(
-                "Semantic Scholar is often busy without a free API key "
-                "(SEMANTIC_SCHOLAR_API_KEY in .env)."
+                "Semantic Scholar results may occasionally be slow or limited."
             )
         return searcher
 

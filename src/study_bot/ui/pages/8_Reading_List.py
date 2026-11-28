@@ -6,12 +6,12 @@ import streamlit as st
 
 from study_bot.models import ReadingStatus
 from study_bot.services.chats import module_title
-from study_bot.ui.layout import get_container, inject_style, sidebar_usage
+from study_bot.ui.layout import get_user_container, inject_style, page_header, sidebar_usage
 
-st.set_page_config(page_title="Reading List — Study Bot", page_icon="📚", layout="wide")
+st.set_page_config(page_title="Reading List — Study Hunter", page_icon="📚", layout="wide")
 inject_style()
 
-container = get_container()
+container = get_user_container()
 registry = container.registry
 
 # --- Sidebar ---
@@ -41,9 +41,13 @@ if status_filter != "All":
 sidebar_usage()
 
 # --- Main ---
-st.title("📚 Reading List")
+page_header(
+    "📌",
+    "Reading List",
+    "Track papers and resources by module — manage what you want to read, are reading, and have cited.",
+)
 st.caption(
-    "Papers you've saved from the Paper Finder. Update their status as you work through them "
+    "Papers you've saved from the Papers page. Update their status as you work through them "
     "and add personal notes."
 )
 
@@ -57,7 +61,7 @@ if not entries:
     if module_arg or selected_status:
         st.info("No papers match the current filter.")
     else:
-        st.info("No papers saved yet. Find papers on the **Paper Finder** page and save them here.")
+        st.info("No papers saved yet. Find papers on the **Papers** page and save them here.")
     st.stop()
 
 st.markdown(f"**{len(entries)} paper{'s' if len(entries) != 1 else ''}**")

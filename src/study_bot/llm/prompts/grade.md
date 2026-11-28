@@ -14,3 +14,9 @@ Grading criteria:
 - Give the complete correct answer, citing its source if a `source_ref` was provided (e.g. [1]).
 - Keep it to 2–4 sentences. Be encouraging but accurate.
 - Do not rewrite the student's answer for them.
+
+Return a single JSON object like this (no markdown fences):
+```
+{"verdict": "correct", "feedback": "Your explanation was accurate. The correct answer is ..."}
+```
+`verdict` must be exactly one of: `"correct"`, `"partial"`, or `"incorrect"`.

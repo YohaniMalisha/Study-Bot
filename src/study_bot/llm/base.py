@@ -49,6 +49,33 @@ class LLMProvider(Protocol):
         ...
 
 
+class FallbackProvider:
+    """Tries `primary`; on any `LLMError` falls back to `secondary`."""
+
+    def __init__(self, primary: "LLMProvider", secondary: "LLMProvider") -> None:
+        self._primary = primary
+        self._secondary = secondary
+
+    def generate(
+        self,
+        system: str,
+        messages: list[Message],
+        *,
+        task: str,
+        json_schema: type[BaseModel] | None = None,
+        fast: bool = False,
+    ) -> LLMResponse:
+        try:
+            return self._primary.generate(
+                system, messages, task=task, json_schema=json_schema, fast=fast
+            )
+        except LLMError as exc:
+            logger.warning("Primary LLM failed (%s), trying fallback: %s", type(exc).__name__, exc)
+            return self._secondary.generate(
+                system, messages, task=task, json_schema=json_schema, fast=fast
+            )
+
+
 def generate_json(
     provider: LLMProvider,
     system: str,
@@ -61,8 +88,13 @@ def generate_json(
     """Generate structured output validated against `schema`; retry once on invalid JSON."""
     for attempt in (1, 2):
         response = provider.generate(system, messages, task=task, json_schema=schema, fast=fast)
+        text = response.text.strip()
+        # Strip markdown code fences that some models add despite instructions
+        if text.startswith("```"):
+            text = text.split("\n", 1)[-1]
+            text = text.rsplit("```", 1)[0].strip()
         try:
-            return schema.model_validate(json.loads(response.text))
+            return schema.model_validate(json.loads(text))
         except (json.JSONDecodeError, ValidationError) as exc:
             logger.warning("Invalid JSON for %s (attempt %d): %s", task, attempt, exc)
     raise LLMError("The model returned invalid structured output twice. Please try again.")

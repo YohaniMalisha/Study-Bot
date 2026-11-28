@@ -2,6 +2,8 @@
 
 [server]
 maxUploadSize = 1024  # MB, for lecture recordings
+enableStaticServing = true
+fileWatcherType = "none"  # prevents crash from transformers/torchvision path scanning
 
 [client]
 toolbarMode = "minimal"
@@ -10,29 +12,29 @@ toolbarMode = "minimal"
 gatherUsageStats = false
 
 [theme]
-font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap, sans-serif"
 headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
 baseRadius = "0.75rem"
 showSidebarBorder = false
 
 [theme.light]
-primaryColor = "#4F46E5"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F3F4FA"
-textColor = "#1E2130"
-linkColor = "#4F46E5"
+primaryColor = "#6D28D9"
+backgroundColor = "#FAFAFA"
+secondaryBackgroundColor = "#F0F0F8"
+textColor = "#1A1A2E"
+linkColor = "#6D28D9"
 
 [theme.light.sidebar]
-backgroundColor = "#F7F7FB"
-secondaryBackgroundColor = "#ECEDF5"
+backgroundColor = "#F4F4FC"
+secondaryBackgroundColor = "#E8E8F5"
 
 [theme.dark]
-primaryColor = "#8B85FF"
-backgroundColor = "#15161D"
-secondaryBackgroundColor = "#1F2029"
-textColor = "#E6E7EF"
-linkColor = "#A7A3FF"
+primaryColor = "#A78BFA"
+backgroundColor = "#0D0E16"
+secondaryBackgroundColor = "#161722"
+textColor = "#E2E2EF"
+linkColor = "#C4B5FD"
 
 [theme.dark.sidebar]
-backgroundColor = "#1A1B23"
-secondaryBackgroundColor = "#262732"
+backgroundColor = "#111219"
+secondaryBackgroundColor = "#1C1D2A"

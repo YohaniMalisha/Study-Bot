@@ -47,5 +47,8 @@ target-version = "py311"
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.uv]
-# Ensure every resolved package has a Windows x64 wheel (e.g. tokenizers).
-required-environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+# Resolve packages for both Windows x64 (local dev) and Linux x86_64 (server deployment).
+required-environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]

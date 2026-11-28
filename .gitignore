@@ -18,6 +18,9 @@ dist/
 .ruff_cache/
 .mypy_cache/
 
+# Claude Code
+.claude/
+
 # Editors / OS
 .vscode/*
 !.vscode/launch.json

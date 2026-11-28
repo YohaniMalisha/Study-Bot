@@ -8,29 +8,37 @@ from study_bot.ingestion.router import is_image, is_media
 from study_bot.models import IngestResult
 from study_bot.services.chats import document_title, module_title
 from study_bot.store.registry import DocumentRecord
-from study_bot.ui.layout import get_container
+from study_bot.ui.layout import get_user_container, page_header
 
 NEW_MODULE = "＋ New module…"
 _STATUS_ICONS = {"added": "✅", "replaced": "🔄", "skipped": "⏭️", "failed": "❌"}
 
-container = get_container()
+container = get_user_container()
 library = container.library
 
-st.title("📁 Files")
-st.caption(
-    "🔒 Files, embeddings and transcripts stay on this PC. Only the few passages relevant to "
-    "each question are sent to Gemini, and on the free tier Google may use them to improve its "
-    "products, so don't upload confidential material."
+page_header(
+    "📁",
+    "File Library",
+    "Upload lecture slides, recordings and papers. Everything stays on this PC — "
+    "only the passages relevant to each question are sent to Gemini.",
 )
 
 
 def _show_results(results: list[IngestResult]) -> None:
-    for r in results:
+    """Toasts for successes (non-blocking); inline errors stay visible until dismissed."""
+    ok = [r for r in results if r.status != "failed"]
+    failures = [r for r in results if r.status == "failed"]
+    if ok:
+        summary = (
+            f"{ok[0].source_file.rsplit('/', 1)[-1]} · {ok[0].status} ({ok[0].chunks} chunks)"
+            if len(ok) == 1
+            else f"{len(ok)} files processed"
+        )
+        icon = _STATUS_ICONS[ok[0].status if len(ok) == 1 else 'added']
+        st.success(f"{icon} {summary}")
+    for r in failures:
         name = r.source_file.rsplit("/", 1)[-1]
-        if r.status == "failed":
-            st.error(f"{_STATUS_ICONS['failed']} {name}: {r.error}")
-        else:
-            st.success(f"{_STATUS_ICONS[r.status]} {name} · {r.status} ({r.chunks} chunks)")
+        st.error(f"{_STATUS_ICONS['failed']} **{name}**: {r.error}")
 
 
 def _reingest(doc_id: str) -> None:
@@ -48,7 +56,7 @@ def _delete(doc_id: str) -> None:
 # --- Add files ---
 modules = library.modules()
 with st.container(border=True):
-    st.markdown("#### Add files")
+    st.markdown("#### ➕ Add files")
     options = [m.folder for m in modules] + [NEW_MODULE]
     choice = st.selectbox(
         "Module",
@@ -57,7 +65,12 @@ with st.container(border=True):
     )
     folder = choice
     if choice == NEW_MODULE:
-        folder = st.text_input("New module name", placeholder="e.g. Machine Learning").strip()
+        folder = st.text_input(
+            "New module name",
+            placeholder="e.g. Machine Learning",
+        ).strip()
+        if folder:
+            st.caption("💡 Use a short slug — this becomes the folder name, e.g. `machine_learning`.")
 
     uploader_key = f"uploader-{st.session_state.get('upload_round', 0)}"
     files = st.file_uploader(
@@ -65,11 +78,23 @@ with st.container(border=True):
         type=library.extensions(),
         accept_multiple_files=True,
         key=uploader_key,
-        help="Slides, documents, notes, lecture recordings and handwritten images (JPG, PNG, WebP). "
-        "Recordings are transcribed locally (about 10-30 min per hour, only once). "
+        help="Slides, documents, notes, and handwritten images (JPG, PNG, WebP). "
         "**Images are OCR'd via Gemini Vision — uses one API request per image.** "
-        "Uploading a file with the same name to the same module replaces the old version.",
+        "Uploading a file with the same name to the same module replaces the old version. "
+        "Video/audio transcription is coming soon.",
     )
+
+    # Warn when media files are selected — transcription not yet available
+    if files:
+        media_names = [f.name for f in files if is_media(Path(f.name))]
+        if media_names:
+            st.info(
+                f"🎬 **Video/audio transcription is coming soon.** "
+                f"The following file{'s' if len(media_names) != 1 else ''} will be skipped: "
+                + ", ".join(f"`{n}`" for n in media_names),
+                icon="ℹ️",
+            )
+
     if st.button(
         "Add to library", type="primary", width="stretch", disabled=not (files and folder)
     ):
@@ -77,7 +102,13 @@ with st.container(border=True):
         progress = st.progress(0.0, text="Adding files…")
         for i, f in enumerate(files, start=1):
             if is_media(Path(f.name)):
-                action = "Transcribing (can take several minutes)"
+                # Transcription not yet available in this release
+                results.append(IngestResult(
+                    source_file=f.name,
+                    status="skipped",
+                    error="Video/audio transcription is coming soon.",
+                ))
+                continue
             elif is_image(Path(f.name)):
                 action = "OCR-ing via Gemini Vision"
             else:
@@ -162,7 +193,7 @@ def _render_document(doc: DocumentRecord) -> None:
         )
 
 
-st.markdown("#### Your library")
+st.markdown("#### 📚 Your library")
 modules = library.modules()
 total = sum(len(m.documents) for m in modules)
 if not total:

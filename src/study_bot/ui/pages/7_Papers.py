@@ -8,30 +8,30 @@ import streamlit as st
 
 from study_bot.models import ReadingListEntry, WebSource
 from study_bot.services.chats import module_title
-from study_bot.ui.layout import get_container, inject_style, sidebar_usage
+from study_bot.ui.layout import get_user_container, inject_style, page_header, sidebar_usage
 
-st.set_page_config(page_title="Papers — Study Bot", page_icon="📄", layout="wide")
+st.set_page_config(page_title="Papers — Study Hunter", page_icon="📄", layout="wide")
 inject_style()
 
-container = get_container()
+container = get_user_container()
 
 # --- Sidebar ---
 modules = container.registry.list_modules()
 sidebar_usage()
 
 # --- Main ---
-st.title("📄 Paper Finder")
-st.caption(
-    "Search arXiv and Semantic Scholar for papers relevant to your study topics. "
-    "Click **Add to library** to download and ingest an open-access PDF. "
-    "Papers come from free public APIs — results may vary."
+page_header(
+    "📄",
+    "Papers",
+    "Search arXiv and Semantic Scholar for any topic — not just your modules. "
+    "Import papers into your notes or bookmark them to read later.",
 )
 
 # ── Search bar ─────────────────────────────────────────────────────────────────
 col_q, col_btn = st.columns([5, 1])
 query = col_q.text_input(
     "Search query",
-    placeholder="e.g. attention mechanism transformers",
+    placeholder="Search any topic — e.g. 'transformer attention', 'AI ethics', 'neural networks'",
     label_visibility="collapsed",
     key="paper_query",
 )
@@ -52,7 +52,7 @@ if search and query.strip():
 # ── Results ────────────────────────────────────────────────────────────────────
 raw = st.session_state.get("paper_results")
 if raw is None:
-    st.info("Enter a search query above to find relevant papers.")
+    st.info("💡 Type any topic above and hit **Search** — you don't need to have uploaded anything first.")
     st.stop()
 
 papers: list[WebSource] = [WebSource.model_validate(r) for r in raw]
@@ -107,24 +107,24 @@ for i, paper in enumerate(papers):
             add_col.success(add_results[str(i)], icon="✅")
         else:
             with add_col.popover(
-                "＋ Add to library",
+                "📥 Import to my notes",
                 use_container_width=True,
                 disabled=not modules or not paper.pdf_url,
                 help=(
-                    "No open-access PDF available" if not paper.pdf_url
-                    else ("Add a module on the Files page first" if not modules else None)
+                    "No open-access PDF available for this paper" if not paper.pdf_url
+                    else ("Go to Files page and create a subject folder first" if not modules else None)
                 ),
             ):
                 if modules and paper.pdf_url:
-                    module_options = [m.folder for m in modules]
+                    module_options = modules
                     chosen_module = st.selectbox(
-                        "Module",
+                        "Save under subject",
                         module_options,
                         format_func=lambda f: f"📘 {f}",
                         key=f"mod_{i}",
                     )
                     if st.button(
-                        "Download & ingest PDF",
+                        "📥 Download & add to my notes",
                         key=f"add_{i}",
                         type="primary",
                         use_container_width=True,
@@ -149,21 +149,21 @@ for i, paper in enumerate(papers):
             rl_col.success(rl_results[str(i)], icon="📌")
         else:
             with rl_col.popover(
-                "📌 Reading list",
+                "🔖 Save for later",
                 use_container_width=True,
                 disabled=not modules,
-                help="Add a module on the Files page first" if not modules else None,
+                help="Go to Files page and create a subject folder first" if not modules else None,
             ):
                 if modules:
-                    rl_module_options = [m.folder for m in modules]
+                    rl_module_options = modules
                     rl_module = st.selectbox(
-                        "Module",
+                        "Save under subject",
                         rl_module_options,
                         format_func=lambda f: f"📘 {f}",
                         key=f"rl_mod_{i}",
                     )
                     if st.button(
-                        "Save to reading list",
+                        "🔖 Bookmark this paper",
                         key=f"rl_{i}",
                         type="primary",
                         use_container_width=True,

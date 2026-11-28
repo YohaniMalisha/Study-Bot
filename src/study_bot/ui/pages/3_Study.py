@@ -4,20 +4,29 @@ import streamlit as st
 
 from study_bot.llm.base import LLMError, RateLimitError
 from study_bot.services.chats import module_title
-from study_bot.ui.layout import ALL_MODULES, get_container, inject_style, sidebar_usage
+from study_bot.ui.layout import ALL_MODULES, get_user_container, inject_style, no_materials_banner, page_header, sidebar_usage
 
-st.set_page_config(page_title="Study — Study Bot", page_icon="📝", layout="wide")
+st.set_page_config(page_title="Summarise — Study Hunter", page_icon="📝", layout="wide")
 inject_style()
 
-container = get_container()
+container = get_user_container()
 
-# --- Sidebar ---
 modules = container.registry.list_modules()
 if not modules:
-    st.info("No materials yet. Ingest some files first.")
-    st.stop()
+    no_materials_banner("Summarise")
 
-module = st.sidebar.selectbox(
+sidebar_usage()
+
+# --- Main content ---
+page_header(
+    "📝",
+    "Summarise",
+    "Generate summaries and condensed exam notes from your lecture materials.",
+)
+
+# Module + week selectors at the top of the main area
+col_mod, col_week, _ = st.columns([2, 2, 3])
+module = col_mod.selectbox(
     "Module",
     modules,
     format_func=lambda m: f"📘 {module_title(m)}",
@@ -27,19 +36,16 @@ module = st.sidebar.selectbox(
 docs = container.registry.list_documents(module=module)
 weeks = sorted({d.week for d in docs if d.week is not None})
 week_options = [None, *weeks]
-week = st.sidebar.selectbox(
+week = col_week.selectbox(
     "Week (Summary only)",
     week_options,
     format_func=lambda w: "All weeks" if w is None else f"Week {w}",
     key="study_week",
 )
 
-sidebar_usage()
+st.divider()
 
-# --- Main content ---
-st.title("📝 Study")
-
-tab_summary, tab_exam = st.tabs(["Summary", "Exam Notes"])
+tab_summary, tab_exam = st.tabs(["📋 Summary", "📝 Exam Notes"])
 
 # ── Summary tab ──────────────────────────────────────────────────────────────
 with tab_summary:

@@ -65,7 +65,7 @@ def _ask(at: AppTest, question: str = QUESTION) -> AppTest:
 def test_welcome_screen_shows_starters_and_module_filter(container: Container) -> None:
     at = _app()
     assert not at.exception
-    assert any("What would you like to learn today?" in m.value for m in at.markdown)
+    assert at.chat_input  # input present on welcome screen
     assert at.sidebar.selectbox[0].options == ["📚 All modules", "📘 Deep Learning"]
     starters = [b.label for b in at.button if b.label.startswith("What are the main topics")]
     assert starters == ["What are the main topics in Deep Learning?"]
