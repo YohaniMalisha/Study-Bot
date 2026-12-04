@@ -42,6 +42,15 @@ class Settings(BaseSettings):
     contact_email: str = ""
     web_search_enabled: bool = False
 
+    # Cloud storage (optional — set for Streamlit Community Cloud deployment)
+    # Supabase: use the "Session pooler" connection string from Project Settings → Database
+    database_url: str = ""
+    # Qdrant Cloud: cluster URL and API key from cloud.qdrant.io
+    qdrant_url: str = ""
+    qdrant_api_key: SecretStr = SecretStr("")
+    # Embedding dimension — must match EMBEDDING_MODEL (bge-small-en-v1.5 = 384)
+    embedding_dim: int = 384
+
     # Phone access (Phase 2)
     app_password: SecretStr = SecretStr("")
 

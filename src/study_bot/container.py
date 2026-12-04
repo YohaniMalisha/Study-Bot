@@ -34,19 +34,24 @@ class Container:
         settings: Settings | None = None,
     ) -> None:
         base = settings or get_settings()
-        if user_id:
-            # Per-user data directory isolates all storage for this user.
+        self._user_id = user_id
+        updates: dict = {}
+        if groq_api_key:
+            updates["groq_api_key"] = SecretStr(groq_api_key)
+        # Local-only mode: isolate each user under their own data directory.
+        # Cloud mode (DATABASE_URL set): all users share the same PG/Qdrant backend,
+        # scoped by user_id column — no per-user directories needed.
+        if user_id and not base.database_url:
             user_dir: Path = base.data_dir / "users" / user_id
             user_dir.mkdir(parents=True, exist_ok=True)
-            self.settings = base.model_copy(update={
-                "data_dir": user_dir,
-                "groq_api_key": SecretStr(groq_api_key) if groq_api_key else base.groq_api_key,
-            })
-        else:
-            self.settings = base
+            updates["data_dir"] = user_dir
+        self.settings = base.model_copy(update=updates) if updates else base
 
     @cached_property
     def registry(self) -> Registry:
+        if self.settings.database_url:
+            from study_bot.store.pg_registry import PgRegistry
+            return PgRegistry(self.settings.database_url, self._user_id)  # type: ignore[return-value]
         return Registry(self.settings.db_path)
 
     @cached_property
@@ -55,6 +60,15 @@ class Container:
 
     @cached_property
     def store(self) -> VectorStore:
+        if self.settings.qdrant_url:
+            from study_bot.store.qdrant_store import QdrantVectorStore
+            collection = f"study_bot_{self._user_id}" if self._user_id else "study_bot"
+            return QdrantVectorStore(  # type: ignore[return-value]
+                url=self.settings.qdrant_url,
+                api_key=self.settings.qdrant_api_key.get_secret_value(),
+                collection_name=collection,
+                vector_dim=self.settings.embedding_dim,
+            )
         return VectorStore(self.settings.chroma_dir)
 
     @cached_property
@@ -112,6 +126,9 @@ class Container:
 
     @cached_property
     def chats(self) -> ChatService:
+        if self.settings.database_url:
+            from study_bot.store.pg_chats import PgChatStore
+            return ChatService(PgChatStore(self.settings.database_url, self._user_id))  # type: ignore[arg-type]
         return ChatService(ChatStore(self.settings.db_path))
 
     @cached_property

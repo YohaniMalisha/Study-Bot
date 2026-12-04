@@ -146,5 +146,16 @@ class UserStore:
 _DEFAULT_PATH = Path("data/users.db")
 
 
-def get_user_store(db_path: Path | None = None) -> UserStore:
+def get_user_store(db_path: Path | None = None) -> "UserStore":
+    """Return the appropriate user store.
+
+    When DATABASE_URL is set in the environment, returns a PostgreSQL-backed
+    PgUserStore (for Streamlit Community Cloud deployment).  Otherwise falls
+    back to the local SQLite UserStore.
+    """
+    import os
+    database_url = os.environ.get("DATABASE_URL", "")
+    if database_url:
+        from study_bot.pg_users import PgUserStore
+        return PgUserStore(database_url)  # type: ignore[return-value]
     return UserStore(db_path or _DEFAULT_PATH)

@@ -1,5 +1,6 @@
 # Secrets
 .env
+.streamlit/secrets.toml
 
 # Data (raw files, transcripts, vector DB, SQLite)
 data/
