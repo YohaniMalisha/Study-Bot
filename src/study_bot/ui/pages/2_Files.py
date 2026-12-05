@@ -19,8 +19,8 @@ library = container.library
 page_header(
     "📁",
     "File Library",
-    "Upload lecture slides, recordings and papers. Everything stays on this PC — "
-    "only the passages relevant to each question are sent to Gemini.",
+    "Upload lecture slides and papers. Files are processed here and the text is stored securely in the cloud — "
+    "only the passages relevant to each question are sent to the AI.",
 )
 
 

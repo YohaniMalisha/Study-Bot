@@ -65,8 +65,9 @@ else:
             st.Page(PAGES_DIR / "4_Quiz.py",          title="Quiz",         icon="🧠"),
             st.Page(PAGES_DIR / "5_Flashcards.py",    title="Flashcards",   icon="🃏"),
             st.Page(PAGES_DIR / "6_Critique.py",      title="Critique",     icon="🔍"),
-            st.Page(PAGES_DIR / "7_Papers.py",        title="Papers",       icon="📄"),
-            st.Page(PAGES_DIR / "8_Reading_List.py",  title="Reading List", icon="📌"),
+            # Papers / Reading List hidden until Semantic Scholar API key is configured
+            # st.Page(PAGES_DIR / "7_Papers.py",        title="Papers",       icon="📄"),
+            # st.Page(PAGES_DIR / "8_Reading_List.py",  title="Reading List", icon="📌"),
             st.Page(PAGES_DIR / "9_Settings.py",      title="Settings",     icon="⚙️"),
             st.Page(PAGES_DIR / "10_Progress.py",     title="Progress",     icon="📊"),
         ]

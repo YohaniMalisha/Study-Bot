@@ -34,13 +34,13 @@ Supported formats:
 | PDF | Text and page numbers |
 | PowerPoint (.pptx) | Slide text and titles |
 | Word (.docx) | Paragraphs |
-| MP4 / MP3 | Audio transcript (runs locally, no API) |
+| MP4 / MP3 | ⚠️ Not supported in this release |
 | Images (.png, .jpg) | Text via OCR |
 
 **Tips:**
 - Organise by module — give each file a module label when uploading so you can filter later
 - Uploading the same file twice is safe (it detects duplicates by hash)
-- Transcription is slow for long videos — leave it running in the background
+- Video/audio files are not supported yet — PDF, PPTX, DOCX and images only for now
 """)
 
 st.divider()
@@ -87,15 +87,9 @@ Paste your draft essay. The bot gives structured feedback on:
 
 ---
 
-### 📄 Paper Finder
-Search **arXiv** and **Semantic Scholar** by keyword or topic. Click **Add to library** on any
-result to download the PDF and ingest it into your materials.
-
----
-
-### 📌 Reading List
-Papers you've saved but not yet added to your library appear here. Annotate them with notes
-and move them to the library when you're ready.
+### 📄 Paper Finder *(coming soon)*
+Search arXiv and Semantic Scholar by topic and add open-access papers to your library.
+This feature will be enabled in a future update.
 """)
 
 st.divider()
@@ -113,7 +107,7 @@ st.divider()
 st.markdown("""
 ## 5 · Privacy note
 
-- Your uploaded files and chat history are stored **only on this server** — they are never
+- Your uploaded files and chat history are stored securely in the cloud, isolated per account — never
   shared with other users.
 - Groq processes your questions and retrieved text snippets to generate answers. On the free
   tier, Groq may use prompts to improve its models — avoid uploading confidential material.
