@@ -510,10 +510,10 @@ body, div, p, h1, h2, h3, h4, span, button, a {
 <div class="sb-tech">
   <div class="sb-chips">
     <span class="sb-powered">Developed by</span>
-    <a href="https://astraleon-tech.netlify.app/" target="_blank" class="sb-tch sb-tch-link">
+    <span class="sb-tch">
       <span class="sb-tch-d" style="background:linear-gradient(135deg,#7C3AED,#06B6D4)"></span>
-      Astraleon Tech
-    </a>
+      Yohani Wimalasena
+    </span>
   </div>
 </div>
 
