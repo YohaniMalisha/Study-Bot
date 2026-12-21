@@ -11,6 +11,7 @@ from qdrant_client.models import (
     FieldCondition,
     Filter,
     MatchValue,
+    PayloadSchemaType,
     PointStruct,
     VectorParams,
 )
@@ -20,6 +21,14 @@ from study_bot.models import Chunk, RetrievedChunk
 logger = logging.getLogger(__name__)
 
 _UPSERT_BATCH = 100
+
+# Payload fields used in filters (delete/count by doc_id; module/week/doc_type in search).
+_INDEXED_FIELDS: dict[str, PayloadSchemaType] = {
+    "doc_id": PayloadSchemaType.KEYWORD,
+    "module": PayloadSchemaType.KEYWORD,
+    "doc_type": PayloadSchemaType.KEYWORD,
+    "week": PayloadSchemaType.INTEGER,
+}
 
 
 def _to_uuid(chunk_id: str) -> str:
@@ -51,13 +60,15 @@ class QdrantVectorStore:
         self._ensure_collection()
 
     def _ensure_collection(self) -> None:
-        try:
-            self._client.get_collection(self._col)
-        except Exception:
+        if not self._client.collection_exists(self._col):
             self._client.create_collection(
                 self._col,
                 vectors_config=VectorParams(size=self._dim, distance=Distance.COSINE),
             )
+        # Qdrant Cloud rejects filters on fields without a payload index, so index
+        # every field we filter on. Re-creating an existing index is a no-op.
+        for field, schema in _INDEXED_FIELDS.items():
+            self._client.create_payload_index(self._col, field_name=field, field_schema=schema)
 
     # ── Write ─────────────────────────────────────────────────────────────────
 
