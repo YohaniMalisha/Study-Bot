@@ -18,7 +18,7 @@ _spec.loader.exec_module(run_eval)
 
 @pytest.fixture
 def container(settings: Settings, sample_pdf: Path) -> Container:
-    c = Container(settings)
+    c = Container(settings=settings)
     c.embedder = StubEmbedder()
     target = settings.raw_dir / "dl" / "week_03" / "lecture03.pdf"
     target.parent.mkdir(parents=True)

@@ -9,7 +9,7 @@ from study_bot.container import Container
 from study_bot.llm.base import RateLimitError
 from study_bot.models import WebSource
 from study_bot.ui import layout
-from tests.conftest import FakeLLM, StubEmbedder
+from tests.conftest import FakeLLM, StubEmbedder, signed_in_app, use_container
 
 APP = str(Path(layout.__file__).parent / "app.py")
 QUESTION = "backpropagation chain rule layer by layer"
@@ -40,7 +40,7 @@ class FakeWeb:
 
 @pytest.fixture
 def container(settings: Settings, sample_pdf: Path, monkeypatch: pytest.MonkeyPatch) -> Container:
-    c = Container(settings)
+    c = Container(settings=settings)
     c.embedder = StubEmbedder()
     c.llm = FakeLLM([REPLY])
     c.web = FakeWeb()
@@ -48,12 +48,12 @@ def container(settings: Settings, sample_pdf: Path, monkeypatch: pytest.MonkeyPa
     target.parent.mkdir(parents=True)
     shutil.copy(sample_pdf, target)
     c.pipeline.ingest_file(target)
-    monkeypatch.setattr(layout, "get_container", lambda: c)
+    use_container(monkeypatch, c)
     return c
 
 
 def _app() -> AppTest:
-    return AppTest.from_file(APP, default_timeout=30).run()
+    return signed_in_app().run()
 
 
 def _ask(at: AppTest, question: str = QUESTION) -> AppTest:
@@ -90,7 +90,7 @@ def test_answer_with_sources_web_and_saved_chat(container: Container) -> None:
 
 def test_web_toggle_off_skips_web(container: Container) -> None:
     at = _app()
-    at.sidebar.toggle[0].set_value(False).run()
+    at.toggle(key="include_web").set_value(False).run()
     _ask(at)
     assert container.web.queries == []
     assert container.llm.calls[-1]["task"] == "qa"
@@ -99,7 +99,7 @@ def test_web_toggle_off_skips_web(container: Container) -> None:
 def test_saved_chat_reopens_after_restart(container: Container) -> None:
     _ask(_app())
     [(_, [chat])] = container.chats.recent()
-    at = AppTest.from_file(APP, default_timeout=30)
+    at = signed_in_app()
     at.query_params["chat"] = chat.id
     at.run()
     assert not at.exception

@@ -6,7 +6,6 @@ from study_bot.llm.prompts import load_prompt, system_prompt
 from study_bot.models import Chunk, DocType, DocumentMeta, Location, Message, WebSource
 from study_bot.retrieval.retriever import Retriever
 from study_bot.services.qa import (
-    GENERAL_LABEL,
     NOT_COVERED_NOTICE,
     SUGGESTIONS_MARKER,
     FollowUp,
@@ -69,7 +68,6 @@ def test_ungrounded_answer_is_labelled_and_has_no_sources(retriever: Retriever) 
     answer = QAService(retriever, llm).ask("What is a diffusion model?")
     assert not answer.grounded and answer.sources == []
     assert answer.text.startswith(NOT_COVERED_NOTICE)
-    assert GENERAL_LABEL in answer.text
     assert llm.calls[0]["task"] == "qa_general"
     assert "<sources>" not in llm.calls[0]["messages"][-1].content
 

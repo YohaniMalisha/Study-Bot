@@ -3,21 +3,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from study_bot.config import Settings
 from study_bot.container import Container
 from study_bot.models import ReadingListEntry, ReadingStatus
 from study_bot.services.library import LibraryService, safe_filename, safe_folder
 from study_bot.ui import layout
-from tests.conftest import StubEmbedder
+from tests.conftest import StubEmbedder, signed_in_app, use_container
 
 APP = str(Path(layout.__file__).parent / "app.py")
 
 
 @pytest.fixture
 def container(settings: Settings) -> Container:
-    c = Container(settings)
+    c = Container(settings=settings)
     c.embedder = StubEmbedder()
     return c
 
@@ -161,11 +160,11 @@ def test_reading_list_idempotent_add(library: LibraryService) -> None:
 def test_files_page_lists_reingests_and_deletes(
     container: Container, sample_pdf: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(layout, "get_container", lambda: container)
+    use_container(monkeypatch, container)
     container.library.add_file("Deep Learning", "Lecture 3.pdf", sample_pdf.read_bytes())
     [doc] = container.registry.list_documents()
 
-    at = AppTest.from_file(APP, default_timeout=30)
+    at = signed_in_app()
     at.switch_page("pages/2_Files.py").run()
     assert not at.exception, at.exception
     assert any(e.label.startswith("📘 Deep Learning · 1 file") for e in at.expander)

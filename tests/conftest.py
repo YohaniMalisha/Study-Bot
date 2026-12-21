@@ -1,13 +1,52 @@
 """Shared fixtures: temp data dir, word-count tokenizer, stub embedder, fake LLM provider."""
 
 import hashlib
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from streamlit.testing.v1 import AppTest
 
-from study_bot.config import Settings
+from study_bot.config import Settings, get_settings
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+# Cloud backends configured in a developer's real `.env`. Tests must never reach them.
+_CLOUD_ENV_VARS = ("DATABASE_URL", "QDRANT_URL", "QDRANT_API_KEY")
+
+
+@pytest.fixture(autouse=True)
+def _no_cloud_backends(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Force local storage in every test, whatever `.env` says.
+
+    Environment variables take precedence over `.env` in pydantic-settings, so blanking
+    them keeps tests on SQLite/Chroma instead of the real Supabase/Qdrant. The cached
+    `get_settings()` is cleared so no test sees settings loaded by another.
+    """
+    for name in _CLOUD_ENV_VARS:
+        monkeypatch.setenv(name, "")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+APP = str(Path(__file__).parents[1] / "src" / "study_bot" / "ui" / "app.py")
+TEST_USER = {"user_id": "test-user", "username": "tester", "groq_api_key": "test-groq-key"}
+
+
+def use_container(monkeypatch: pytest.MonkeyPatch, container: object) -> None:
+    """Make every UI page use `container` (get_container is called with user kwargs)."""
+    from study_bot.ui import layout
+
+    monkeypatch.setattr(layout, "get_container", lambda *args, **kwargs: container)
+
+
+def signed_in_app() -> AppTest:
+    """The Streamlit app with a test user already signed in and a Groq key set."""
+    at = AppTest.from_file(APP, default_timeout=30)
+    for key, value in TEST_USER.items():
+        at.session_state[key] = value
+    return at
 
 
 @pytest.fixture

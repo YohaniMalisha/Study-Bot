@@ -214,6 +214,6 @@ def test_user_agent_includes_contact_and_library() -> None:
 def test_from_settings_skips_wikipedia_without_contact() -> None:
     searcher = WebSearcher.from_settings("", "")
     assert "wikipedia" not in searcher.sources
-    assert any("CONTACT_EMAIL" in n for n in searcher.notices)
+    assert any("Wikipedia" in n for n in searcher.notices)
     assert "wikipedia" in WebSearcher.from_settings("me@example.com", "k").sources
     assert WebSearcher.from_settings("me@example.com", "k").notices == []

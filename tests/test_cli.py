@@ -14,7 +14,7 @@ runner = CliRunner()
 
 @pytest.fixture
 def container(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Container:
-    c = Container(settings)
+    c = Container(settings=settings)
     c.embedder = StubEmbedder()  # overrides the cached_property
     c.llm = FakeLLM(["Backpropagation applies the chain rule [1]."])
     monkeypatch.setattr(cli, "Container", lambda: c)

@@ -14,7 +14,7 @@ from study_bot.ingestion.transcribe import Transcriber, TranscriptSegment
 from study_bot.models import DocType
 from study_bot.store.registry import Registry
 from study_bot.store.vector_store import VectorStore
-from tests.conftest import FIXTURES, StubEmbedder
+from tests.conftest import FIXTURES, StubEmbedder, signed_in_app, use_container
 
 SPEECH = [
     (0.0, 4.0, "Today we look at backpropagation."),
@@ -141,12 +141,10 @@ def test_transcript_to_text() -> None:
 def test_library_finds_transcript_and_files_page_shows_it(
     settings: Settings, transcriber: Transcriber, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from streamlit.testing.v1 import AppTest
 
     from study_bot.container import Container
-    from study_bot.ui import layout
 
-    container = Container(settings)
+    container = Container(settings=settings)
     container.embedder = StubEmbedder()
     container.transcriber = transcriber
     container.library.add_file("Deep Learning", "week1.wav", (FIXTURES / "sample.wav").read_bytes())
@@ -160,8 +158,8 @@ def test_library_finds_transcript_and_files_page_shows_it(
     )
     assert container.library.transcript(docs["notes.md"].doc_id) is None
 
-    monkeypatch.setattr(layout, "get_container", lambda: container)
-    at = AppTest.from_file(str(Path(layout.__file__).parent / "app.py"), default_timeout=30)
+    use_container(monkeypatch, container)
+    at = signed_in_app()
     at.switch_page("pages/2_Files.py").run()
     keys = {b.key for b in at.button}
     assert f"tr-{docs['week1.wav'].doc_id}" in keys
