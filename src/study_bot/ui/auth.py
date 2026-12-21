@@ -410,7 +410,7 @@ body, div, p, h1, h2, h3, h4, span, button, a {
     <h1 class="sb-h1">Study smarter,<br><span class="sb-gt">not harder</span></h1>
     <p class="sb-tagline">
       An AI-powered companion that reads your lecture slides, answers questions with citations,
-      quizzes you, summarises notes, and critiques your essays — all running locally.
+      quizzes you, summarises notes, and critiques your essays — free, right in your browser.
     </p>
     <div class="sb-badges">
       <span class="sb-bdg"><span class="sb-dot" style="background:#22C55E"></span>Free (Groq)</span>
@@ -608,7 +608,7 @@ def _auth_form() -> None:
       border-radius:20px;padding:.22rem .65rem;font-size:.7rem;font-weight:600;color:#A78BFA">🆓 Free with Groq</span>
     <span style="display:inline-flex;align-items:center;gap:.3rem;
       background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.22);
-      border-radius:20px;padding:.22rem .65rem;font-size:.7rem;font-weight:600;color:#A78BFA">🔒 Local data</span>
+      border-radius:20px;padding:.22rem .65rem;font-size:.7rem;font-weight:600;color:#A78BFA">🔒 Private to you</span>
     <span style="display:inline-flex;align-items:center;gap:.3rem;
       background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.22);
       border-radius:20px;padding:.22rem .65rem;font-size:.7rem;font-weight:600;color:#A78BFA">📚 Any subject</span>
